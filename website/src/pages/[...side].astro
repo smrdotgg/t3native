@@ -20,26 +20,25 @@ const side = Astro.params.side ?? "gui"
 
 // A branch's own address, so that what it says to run can be tried before it is out.
 const host = process.env["SITE_HOST"] ?? HOST
-const command = (name: string) => [
-  { system: "windows", text: `irm https://${host}/${name}.ps1 | iex` },
-  { system: "unix", text: `curl -fsSL https://${host}/${name}.sh | sh` },
+const systems = [
+  { id: "windows", name: "Windows", command: `irm https://${host}/install.ps1 | iex` },
+  { id: "unix", name: "Mac / Linux", command: `curl -fsSL https://${host}/install.sh | sh` },
 ]
 // The terminal has one video. In light its colors are turned round, as a light terminal's are.
 const terminal = { av1: tuiAv1, h264: tuiH264, poster: tuiPoster }
 const sides = [
   {
-    id: "gui", href: "/", name: "GUI", commands: command("install-desk"), width: 2064, height: 1088,
+    id: "gui", href: "/", name: "GUI", width: 2064, height: 1088,
     dark: { av1: darkAv1, h264: darkH264, poster: darkPoster }, light: { av1: lightAv1, h264: lightH264, poster: lightPoster },
     label: "T3 Desk at work: a new thread finds out why checkout is slow and fixes it, while another asks to run a command",
   },
   {
-    id: "tui", href: "/tui", name: "TUI", commands: command("install"), dark: terminal, light: terminal, width: 2576, height: 1360,
+    id: "tui", href: "/tui", name: "TUI", dark: terminal, light: terminal, width: 2576, height: 1360,
     label: "t3tui at work: a new thread finds out why checkout is slow and fixes it, while another asks to run a command",
   },
 ]
 const says = "Native TUI and GUI clients for your T3 Code server"
 const shown = sides.find(({ id }) => id === side)!
-const systems = [{ id: "windows", name: "Windows" }, { id: "unix", name: "Mac / Linux" }]
 ---
 
 <!doctype html>
@@ -81,14 +80,10 @@ const systems = [{ id: "windows", name: "Windows" }, { id: "unix", name: "Mac / 
             }
           </fieldset>
           {
-            sides.map(({ id, commands }) => (
-              <div data-on={id}>
-                {commands.map(({ system, text }) => (
-                  <div class="command" data-system={system}>
-                    <code>{text}</code>
-                    <button type="button" aria-live="polite">Copy</button>
-                  </div>
-                ))}
+            systems.map(({ id, command }) => (
+              <div class="command" data-system={id}>
+                <code>{command}</code>
+                <button type="button" aria-live="polite">Copy</button>
               </div>
             ))
           }
@@ -245,10 +240,6 @@ const systems = [{ id: "windows", name: "Windows" }, { id: "unix", name: "Mac / 
       --field: #f8fafe;
       --on: #dfe5f2;
     }
-  }
-  html[data-side="tui"] [data-on="gui"],
-  html[data-side="gui"] [data-on="tui"] {
-    display: none;
   }
   body {
     /* The videos are drawn larger than this, so they are sharpest here. */

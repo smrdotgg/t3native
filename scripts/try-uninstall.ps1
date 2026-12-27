@@ -6,8 +6,13 @@ $env:T3TUI_NO_APP = $null
 $env:T3TUI_HOME = Join-Path $env:RUNNER_TEMP "gone-home"
 $dir = Join-Path $env:RUNNER_TEMP "gone"
 $env:T3TUI_INSTALL = $dir
-$link = Join-Path ([Environment]::GetFolderPath("Programs")) "T3TUI.lnk"
+$link = Join-Path ([Environment]::GetFolderPath("Programs")) "T3 Desk.lnk"
+$desk = "$env:LOCALAPPDATA\Programs\t3desk"
+# The app that versions before 0.10.0 added.
+$old = Join-Path ([Environment]::GetFolderPath("Programs")) "T3TUI.lnk"
 $fragment = "$env:LOCALAPPDATA\Microsoft\Windows Terminal\Fragments\t3tui"
+New-Item -ItemType Directory -Force "$dir\window", $fragment | Out-Null
+foreach ($file in "$dir\t3tui.ico", "$dir\window\t3tui-window.exe", "$fragment\t3tui.json", $old) { Set-Content $file "x" }
 function Get-Path { (Get-Item HKCU:\Environment).GetValue("Path", "", "DoNotExpandEnvironmentNames").TrimEnd(";") }
 function Wait-Until([string]$what, [scriptblock]$check) {
   for ($try = 0; -not (& $check); $try++) {
@@ -17,7 +22,8 @@ function Wait-Until([string]$what, [scriptblock]$check) {
 }
 function Install {
   Invoke-RestMethod http://127.0.0.1:8123/install.ps1 | Invoke-Expression
-  if (-not (Test-Path $link)) { throw "The app is missing." }
+  if (-not (Test-Path $link) -or -not (Test-Path "$desk\t3desk.exe")) { throw "T3 Desk is missing." }
+  foreach ($path in $old, $fragment, "$dir\window", "$dir\t3tui.ico") { if (Test-Path $path) { throw "$path is still there." } }
   if ((Get-Path) -notlike "*$dir*") { throw "The PATH was not changed." }
 }
 $before = Get-Path
@@ -32,7 +38,7 @@ if ($LASTEXITCODE -ne 0) { throw "It failed." }
 Wait-Until "Removing $dir" { -not (Test-Path $dir) }
 if ((Get-Path) -ne $before) { throw "PATH is not what it was: $(Get-Path)" }
 if ((Get-Item HKCU:\Environment).GetValueNames() -contains "T3TUI_PATH_CHANGED") { throw "The marker was left behind." }
-if ((Test-Path $link) -or (Test-Path $fragment)) { throw "The app was left behind." }
+if ((Test-Path $link) -or (Test-Path $desk)) { throw "T3 Desk was left behind." }
 if ((Get-ChildItem $env:T3TUI_HOME).Name -ne "config.json") { throw "The servers did not stay by themselves." }
 
 "--- The servers too, beside a program of someone else's"
@@ -43,6 +49,6 @@ if ($LASTEXITCODE -ne 0) { throw "It failed." }
 Wait-Until "Removing t3tui" { (Get-ChildItem $dir -Force).Name -eq "other.txt" -and @(Get-ChildItem $dir -Force).Count -eq 1 }
 if ((Get-Path) -notlike "*$dir*") { throw "The other program lost its PATH." }
 if (Test-Path $env:T3TUI_HOME) { throw "The servers were left behind." }
-if (Test-Path $link) { throw "The app was left behind." }
+if ((Test-Path $link) -or (Test-Path $desk)) { throw "T3 Desk was left behind." }
 "ok  uninstalls"
 exit 0

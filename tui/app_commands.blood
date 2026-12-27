@@ -113,18 +113,3 @@ pub fn App.snooze_at(mut a: App, id: str, x: i64, y: i64) {
     let all = a.client.snooze_actions(id)
     a.offer(all, x, y)
 }
-
-// A window of its own.
-
-/// Opens t3tui in a window that has the mouse, on a computer where the terminal does not give it.
-pub fn App.open_window(mut a: App) {
-    if a.has_window { a.client.work(.Own { name: "window" }, act.back("window", "")) } else { a.window_opened(act.Args {}) }
-}
-
-pub fn App.window_opened(mut a: App, move with: act.Args) {
-    if with.on {
-        a.client.say("T3TUI is opening in its own window. You can close this one.", false)
-    } else {
-        a.client.say("T3TUI's own window does not work on this computer. Try Windows Terminal.", true)
-    }
-}

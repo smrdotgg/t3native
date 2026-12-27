@@ -18,7 +18,7 @@ fail() {
   find "$home/" >&2
   exit 1
 }
-# With nothing of the machine's own, so it adds the app and changes the PATH as for a person.
+# With nothing of the machine's own, so it adds T3 Desk and changes the PATH as for a person.
 as() {
   env -i HOME="$home" SHELL="$1" PATH=/usr/bin:/bin DISPLAY=:0 T3TUI_BASE_URL=http://127.0.0.1:8125 sh -c "$2"
 }
@@ -32,10 +32,22 @@ cp "$profile" "$home/before"
 mkdir -p "$home/.config/t3tui"
 echo '{"servers":[{"id":"a","name":"box","base":"http://127.0.0.1:1","token":"made-up"}]}' >"$home/.config/t3tui/config.json"
 
+if [ "$(uname)" = Darwin ]; then
+  desk="$home/Applications/T3 Desk.app/Contents/MacOS/t3desk"
+  old="$home/Applications/T3TUI.app"
+else
+  desk="$bin/t3desk"
+  old="$home/.local/share/applications/t3tui.desktop"
+fi
+# The app that versions before 0.10.0 added.
+mkdir -p "$old"
+if [ "$(uname)" != Darwin ]; then rmdir "$old"; echo "[Desktop Entry]" >"$old"; fi
+
 echo "--- All of it, but for the servers"
 install /bin/bash
 grep -q '^# t3tui$' "$profile" || fail "The PATH was not changed."
-if [ "$(uname)" = Darwin ]; then test -d "$home/Applications/T3TUI.app"; else test -f "$home/.local/share/applications/t3tui.desktop"; fi || fail "The app is missing."
+[ "$("$desk" --version)" = "$("$bin/t3tui" --version)" ] || fail "T3 Desk is missing."
+[ ! -e "$old" ] || fail "The T3TUI app is still there."
 as /bin/bash "'$bin/t3tui' uninstall"
 cmp "$profile" "$home/before" || fail "The startup file is not what it was."
 rm "$home/before"
@@ -50,4 +62,5 @@ as /bin/zsh "'$bin/t3tui' uninstall --all"
 grep -q '^# t3tui$' "$home/.zshrc" || fail "The other program lost its PATH."
 [ ! -e "$home/.config/t3tui" ] || fail "The servers were left."
 [ ! -e "$bin/t3tui" ] || fail "t3tui was left."
+[ ! -e "$desk" ] && [ ! -L "$desk" ] || fail "T3 Desk was left."
 echo "ok  uninstalls"

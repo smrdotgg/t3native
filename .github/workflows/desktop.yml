@@ -3,7 +3,7 @@ name: Desktop
 on:
   push:
     branches: [main]
-    paths: &paths [core/**, desktop/**, scripts/**, install-desk.*, workspace.blood, package.lock, .github/workflows/desktop.yml]
+    paths: &paths [core/**, desktop/**, scripts/**, install.*, workspace.blood, package.lock, .github/workflows/desktop.yml]
   pull_request:
     paths: *paths
   workflow_call:
@@ -122,6 +122,12 @@ jobs:
           path: release
           pattern: t3desk-*
           merge-multiple: true
+      # The installer brings both, and this has made only one of them.
+      - name: Take the other from the last release
+        shell: bash
+        run: gh release download --repo "$GITHUB_REPOSITORY" --pattern 't3tui-*' --dir release
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Install and open it
         if: runner.os != 'Windows'
         run: |
@@ -130,13 +136,13 @@ jobs:
             # Nothing it needs is installed for it here but a screen that is none, and a driver that draws on it.
             sudo apt-get install -yq xvfb xdotool imagemagick desktop-file-utils mesa-vulkan-drivers >/dev/null
           fi
-          (cd release && { sha256sum t3desk-* 2>/dev/null || shasum -a 256 t3desk-*; } > SHA256SUMS && cat SHA256SUMS)
+          (cd release && { sha256sum t3*-* 2>/dev/null || shasum -a 256 t3*-*; } > SHA256SUMS && cat SHA256SUMS)
           sh scripts/try-desk.sh release "$RUNNER_TEMP/desk.png"
       - name: Install and open it
         if: runner.os == 'Windows'
         shell: powershell
         run: |
-          Get-ChildItem release -Filter t3desk-* | ForEach-Object { "$((Get-FileHash $_.FullName).Hash.ToLower())  $($_.Name)" } | Set-Content release\SHA256SUMS
+          Get-ChildItem release -Filter t3*-* | ForEach-Object { "$((Get-FileHash $_.FullName).Hash.ToLower())  $($_.Name)" } | Set-Content release\SHA256SUMS
           scripts/try-desk.ps1 release "$env:RUNNER_TEMP\desk.png"
       - uses: actions/upload-artifact@v7
         if: always()

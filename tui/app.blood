@@ -142,10 +142,8 @@ pub struct App {
     pub client: client.Client
     /// What the app wants done, in order.
     pub out: Vec<Effect> = []
-    /// Whether this is an installed t3tui, which can start itself again, and whether it can open in a
-    /// window of its own.
+    /// Whether this is an installed t3tui, which can start itself again.
     pub installed: bool = false
-    pub has_window: bool = false
     /// What the text pasted next stands for, when the loop found that it names files that are here.
     pub dropping: Option<clip.Clip> = .None
 
@@ -370,7 +368,6 @@ priv fn App.own(mut a: App, name: str, move with: act.Args) {
             a.no_mouse = .Tmux
             a.redraw()
         }
-        "window" => a.window_opened(with)
         "path" => a.path_pasted(with)
         "fold" => a.toggle_folding()
         "details" => a.toggle_details()

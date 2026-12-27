@@ -13,44 +13,53 @@ jobs:
           - { os: ubuntu-24.04, shell: bash }
           - { os: macos-15, shell: zsh }
     runs-on: ${{ matrix.os }}
+    env:
+      # As if there were a screen, without which Linux gets no T3 Desk.
+      DISPLAY: ":0"
     steps:
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update >/dev/null
+          sudo apt-get install -y libharfbuzz0b libfreetype6 libfontconfig1 libxkbcommon0 libwayland-client0 libxcb1 >/dev/null
       - run: |
           # The runners have ~/.local/bin on their PATH already, and a new Mac does not.
           export PATH="$(printf %s "$PATH" | tr ':' '\n' | grep -vxF "$HOME/.local/bin" | paste -sd: -)"
           export SHELL="$(command -v ${{ matrix.shell }})"
-          curl -fsSL https://github.com/smrdotgg/t3tui/releases/latest/download/install.sh | sh && ~/.local/bin/t3tui --version
+          curl -fsSL https://t3native.smr.gg/install.sh | sh && ~/.local/bin/t3tui --version
+          if [ "$RUNNER_OS" = macOS ]; then
+            codesign --verify --strict ~/Applications/"T3 Desk.app"
+            test ! -e ~/Applications/T3TUI.app
+          else
+            test "$(~/.local/bin/t3desk --version)" = "$(~/.local/bin/t3tui --version)"
+            test ! -e ~/.local/share/applications/t3tui.desktop
+          fi
           # A new terminal, which has only what the startup files give it.
           env -i HOME="$HOME" TERM=xterm PATH=/usr/bin:/bin "$SHELL" -ic 'command -v t3tui && t3tui servers'
           # From an older version, as a person upgrades.
-          curl -fsSL https://github.com/smrdotgg/t3tui/releases/latest/download/install.sh | T3TUI_VERSION=0.1.1 sh
+          curl -fsSL https://t3native.smr.gg/install.sh | T3TUI_VERSION=0.1.1 sh
           ~/.local/bin/t3tui update
           latest="$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/smrdotgg/t3tui/releases/latest)"
           test "v$(~/.local/bin/t3tui --version)" = "${latest##*/}"
-          if [ "$RUNNER_OS" = macOS ]; then
-            test -x ~/Applications/T3TUI.app/Contents/MacOS/alacritty
-            codesign --verify ~/Applications/T3TUI.app/Contents/MacOS/alacritty
-          fi
   windows:
     runs-on: windows-2025
     steps:
       - shell: powershell
         run: |
           $before = (Get-Item HKCU:\Environment).GetValue("Path", "", "DoNotExpandEnvironmentNames")
-          irm https://github.com/smrdotgg/t3tui/releases/latest/download/install.ps1 | iex; t3tui --version
+          irm https://t3native.smr.gg/install.ps1 | iex; t3tui --version
+          $programs = [Environment]::GetFolderPath("Programs")
+          if (-not (Test-Path "$programs\T3 Desk.lnk") -or -not (Test-Path "$env:LOCALAPPDATA\Programs\t3desk\t3desk.exe")) { throw "T3 Desk is missing." }
+          if (Test-Path "$programs\T3TUI.lnk") { throw "There is a T3TUI in the Start menu." }
           $dir = "$env:LOCALAPPDATA\Programs\t3tui"
           # From an older version, as a person upgrades.
           $latest = t3tui --version
           $env:T3TUI_VERSION = "0.1.1"
-          irm https://github.com/smrdotgg/t3tui/releases/latest/download/install.ps1 | iex
+          irm https://t3native.smr.gg/install.ps1 | iex
           $env:T3TUI_VERSION = $null
           if ((t3tui --version) -ne "0.1.1") { throw "The older version did not install." }
           t3tui update
           if ($LASTEXITCODE -ne 0) { throw "The update failed." }
           if ((t3tui --version) -ne $latest) { throw "The update did not bring the newest version." }
-          foreach ($file in "window\t3tui-window.exe", "window\conpty.dll", "window\OpenConsole.exe", "window\LICENSES.txt") {
-            if (-not (Test-Path "$dir\$file")) { throw "$file is missing." }
-          }
-          if (-not (Test-Path "$([Environment]::GetFolderPath("Programs"))\T3TUI.lnk")) { throw "The app is missing." }
           # The t3tui that ran the update cannot delete itself. The next update does.
           if (Get-ChildItem $dir -Recurse -Filter "*.old-*" | Where-Object { $_.Name -notlike "t3tui.exe.old-*" }) { throw "Old files were left behind." }
           $key = Get-Item HKCU:\Environment

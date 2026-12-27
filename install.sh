@@ -1,21 +1,25 @@
 #!/bin/sh
-# Installs t3tui on macOS and Linux:
-#   curl -fsSL https://github.com/smrdotgg/t3tui/releases/latest/download/install.sh | sh
+# Installs t3native on macOS and Linux, which is t3tui for the terminal, and T3 Desk among your apps:
+#   curl -fsSL https://t3native.smr.gg/install.sh | sh
+# Installing it again updates both, and "t3tui uninstall" removes both.
 #
-# T3TUI_VERSION         a version to install, such as 0.1.0 (default: the newest)
-# T3TUI_INSTALL         the folder to install to (default: ~/.local/bin)
+# T3TUI_VERSION         a version to install, such as 0.9.0 (default: the newest)
+# T3TUI_INSTALL         the folder for t3tui (default: ~/.local/bin)
 # T3TUI_NO_MODIFY_PATH  set to 1 to leave your shell's startup file alone
-# T3TUI_NO_APP          set to 1 to not add T3TUI to your applications
+# T3TUI_NO_APP          set to 1 to leave out T3 Desk
 # T3TUI_AUTO            set to 1 by a t3tui that updates by itself: only over an older one
 set -eu
 
 fancy=0
 off= esc= yes= good= dim=
 bar=
-sums=
+loads=
 work=
 lock=
 fresh=
+# Where the new T3 Desk is put together, and where the one before waits meanwhile.
+stage=
+spare=
 
 fail() {
   still
@@ -25,7 +29,9 @@ fail() {
 
 leave() {
   still
-  [ -z "$sums" ] || kill "$sums" 2>/dev/null || true
+  # shellcheck disable=SC2086
+  [ -z "$loads" ] || kill $loads 2>/dev/null || true
+  clear_stage
   [ -z "$work" ] || rm -rf "$work"
   [ -z "$fresh" ] || rm -f "$fresh"
   [ -z "$lock" ] || rmdir "$lock" 2>/dev/null || true
@@ -89,20 +95,39 @@ megabytes() {
   echo "$((tenths / 10)).$((tenths % 10))"
 }
 
-# Draws how much of $1 is there until it is stopped. A process of its own: the download neither waits
-# for it nor knows of it.
+# The size of a file so far.
+size_of() {
+  if [ -f "$1" ]; then echo $(($(wc -c <"$1"))); else echo 0; fi
+}
+
+# The size that a download will have, or 0 while that is not known.
+size_said() {
+  # Of the last answer: the ones before it only say where the file is.
+  if [ -s "$1.head" ]; then
+    tr -d '\r' <"$1.head" | awk '/HTTP\// { size = 0 } tolower($1) == "content-length:" { size = $2 } END { print size + 0 }'
+  else
+    echo 0
+  fi
+}
+
+# Draws how much is there of $1, and of $2 where there is one, until it is stopped. A process of its
+# own: the downloads neither wait for it nor know of it.
 draw() {
-  into="$1"
+  one="$1"
+  two="$2"
   tick=0
   total=0
   pause=0.08
   sleep 0.01 2>/dev/null || pause=1
   while :; do
-    have=0
-    if [ -f "$into" ]; then have=$(($(wc -c <"$into"))); fi
-    if [ "$total" = 0 ] && [ -s "$into.head" ]; then
-      # Of the last answer: the ones before it only say where the file is.
-      total="$(tr -d '\r' <"$into.head" | awk '/HTTP\// { size = 0 } tolower($1) == "content-length:" { size = $2 } END { print size + 0 }')"
+    have="$(size_of "$one")"
+    if [ -n "$two" ]; then have=$((have + $(size_of "$two"))); fi
+    if [ "$total" = 0 ]; then
+      total="$(size_said "$one")"
+      if [ -n "$two" ]; then
+        more="$(size_said "$two")"
+        if [ "$total" = 0 ] || [ "$more" = 0 ]; then total=0; else total=$((total + more)); fi
+      fi
     fi
     if [ "$total" -gt 0 ]; then
       if [ "$have" -gt "$total" ]; then have=$total; fi
@@ -148,6 +173,15 @@ still() {
     wait "$bar" 2>/dev/null || true
     bar=
     printf '\r%s' "$esc[K$esc[?25h"
+  fi
+}
+
+# Says what was left out, and why.
+skip() {
+  if [ "$fancy" = 1 ]; then
+    printf '  %s!%s %-11s %s\n' "${off:+$esc[33m}" "$off" "$1" "$dim$2$off"
+  else
+    echo "$1: $2"
   fi
 }
 
@@ -206,8 +240,7 @@ add_to_path() {
     *":$dir:"*) return ;;
   esac
   if [ "${T3TUI_NO_MODIFY_PATH:-}" = 1 ]; then
-    yes='!' good="${off:+$esc[33m}"
-    step "Not on PATH" "$(short "$dir")" "$dir is not on your PATH."
+    skip "Not on PATH" "$(short "$dir")"
     return
   fi
   line="export PATH=\"$dir:\$PATH\""
@@ -225,6 +258,91 @@ add_to_path() {
     printf '\n# t3tui\n%s\n' "$line" >>"$profile"
   fi
   step "On PATH" "in new terminals, by $(short "$profile")" "Added $dir to your PATH in $profile. New terminals will find t3tui."
+}
+
+# Whether what is at $place is a T3 Desk, and not something else by that name.
+ours() {
+  if [ "$os" = macos ]; then [ -x "$place/Contents/MacOS/t3desk" ]; else [ -x "$place/t3desk" ] && [ -f "$place/t3-desk.desktop" ]; fi
+}
+
+# Whether T3 Desk is for this computer. On a server there is no screen to open it on.
+wants_desk() {
+  [ "${T3TUI_NO_APP:-}" != 1 ] || return 1
+  [ "$os" = macos ] || [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] || ours && return
+  skip "No T3 Desk" "there is no screen here"
+  return 1
+}
+
+# Removes what the new T3 Desk was put together in. Where it did not get to its place, the one before
+# comes back first.
+clear_stage() {
+  if [ -n "$spare" ] && [ -e "$spare" ] && [ ! -e "$place" ] && ! mv "$spare" "$place"; then
+    echo "t3tui: the T3 Desk that you had is in $spare" >&2
+    stage=
+  fi
+  spare=
+  [ -z "$stage" ] || rm -rf "$stage"
+  stage=
+}
+
+# Puts T3 Desk in its place: all of it or, where it returns 1, nothing. $why is then the reason.
+put_desk() {
+  why="$place is something else"
+  if [ -e "$place" ] || [ -L "$place" ]; then ours || return 1; fi
+  into="$(dirname "$place")"
+  for each in "$into" "$entries" "$icons"; do
+    why="$each is not yours to write to"
+    mkdir -p "$each" 2>/dev/null && [ -w "$each" ] || return 1
+  done
+  # Beside its place, so that it only has to be moved there, and it can run where a folder for temporary
+  # files does not let anything run.
+  stage="$(mktemp -d "$into/.t3desk-new-XXXXXX")" || return 1
+  why="it could not be unpacked to $into"
+  tar -xzf "$work/$desk" -C "$stage" || return 1
+  new="$stage/${place##*/}"
+  if [ "$os" = macos ]; then program="$new/Contents/MacOS/t3desk"; else program="$new/t3desk"; fi
+  if ! "$program" --version >"$work/desk.version" 2>"$work/desk.why"; then
+    # What is missing, in the words of the system itself.
+    why="it does not run here. $(head -n 1 "$work/desk.why")"
+    return 1
+  fi
+  why="it could not be moved to $into"
+  # A T3 Desk that is open keeps the one it was started from.
+  spare="$stage/before"
+  if [ -e "$place" ]; then mv "$place" "$spare" || return 1; fi
+  mv "$new" "$place" || return 1
+  [ "$os" = macos ] || show_desk
+}
+
+# The Exec line of a desktop entry for the program at $1: in quotes, with what means something there
+# escaped twice, once for the quotes and once for the line.
+exec_line() {
+  # GNOME looks for the program by its name as it is written here, and does not find one with a %.
+  case "$1" in *%*) through="env " ;; *) through= ;; esac
+  printf 'Exec=%s"%s"\n' "$through" "$(printf %s "$1" | sed -e 's/[\\"`$]/\\&/g' -e 's/\\/\\\\/g' -e 's/%/%%/g')"
+}
+
+# Puts T3 Desk among the apps of a Linux desktop, and beside t3tui as "t3desk".
+show_desk() {
+  if [ -L "$dir/t3desk" ] || [ ! -e "$dir/t3desk" ]; then ln -sf "$place/t3desk" "$dir/t3desk"; fi
+  while IFS= read -r line; do
+    case "$line" in
+      Exec=*) exec_line "$place/t3desk" ;;
+      *) printf '%s\n' "$line" ;;
+    esac
+  done <"$place/t3-desk.desktop" >"$entries/t3-desk.desktop"
+  for each in "$place"/icons/*.png; do
+    size="${each##*-}"
+    size="${size%.png}"
+    mkdir -p "$icons/${size}x$size/apps"
+    cp "$each" "$icons/${size}x$size/apps/t3-desk.png"
+  done
+  mkdir -p "$icons/scalable/apps"
+  cp "$place/icons/t3desk.svg" "$icons/scalable/apps/t3-desk.svg"
+  # Tells the desktop that its icons are others now. A cache that was not there would hide what comes
+  # to this folder later.
+  if [ -e "$icons/icon-theme.cache" ] && has gtk-update-icon-cache; then gtk-update-icon-cache -q -t -f "$icons" 2>/dev/null || true; fi
+  touch "$icons" 2>/dev/null || true
 }
 
 main() {
@@ -259,7 +377,20 @@ main() {
   base="${T3TUI_BASE_URL:-$base}"
 
   name="t3tui-$os-$arch.tar.gz"
+  desk="t3desk-$os-$arch.tar.gz"
   dir="${T3TUI_INSTALL:-$HOME/.local/bin}"
+  case "$dir" in /*) ;; *) dir="$PWD/$dir" ;; esac
+  data="${XDG_DATA_HOME:-$HOME/.local/share}"
+  if [ "$os" = macos ]; then
+    place="$HOME/Applications/T3 Desk.app"
+    # A Mac finds both in the app itself.
+    entries="$HOME/Applications"
+    icons="$HOME/Applications"
+  else
+    place="$data/t3desk"
+    entries="$data/applications"
+    icons="$data/icons/hicolor"
+  fi
   if [ "${T3TUI_AUTO:-}" = 1 ]; then
     # Before it downloads anything. One that was uninstalled in the meantime stays so.
     [ -f "$dir/t3tui" ] && [ -w "$dir" ] || fail "there is no t3tui in $dir that can be updated."
@@ -270,28 +401,49 @@ main() {
 
   look
   file="$work/$name"
-  # Both at once.
-  fetch "$base/SHA256SUMS" "$work/SHA256SUMS" &
-  sums=$!
   if [ "$fancy" = 1 ]; then
     verb=Installing
     if [ -x "$dir/t3tui" ]; then verb=Updating; fi
-    printf '\n  %s%s%s\n\n%s' "$bold" "$verb t3tui" "$off" "$esc[?25l"
-    draw "$file" 2>/dev/null &
-    bar=$!
+    printf '\n  %s%s%s\n\n' "$bold" "$verb t3native" "$off"
   else
-    echo "Downloading t3tui for $os $arch"
+    echo "Downloading t3native for $os $arch"
+  fi
+  app=
+  if wants_desk; then app="$work/$desk"; fi
+  # All at once.
+  fetch "$base/SHA256SUMS" "$work/SHA256SUMS" &
+  sums=$!
+  loads=$sums
+  if [ -n "$app" ]; then
+    fetch "$base/$desk" "$app" &
+    other=$!
+    loads="$sums $other"
+  fi
+  if [ "$fancy" = 1 ]; then
+    printf %s "$esc[?25l"
+    draw "$file" "$app" 2>/dev/null &
+    bar=$!
   fi
   fetch "$base/$name" "$file" || fail "could not download $base/$name
 $(cat "$file.log")"
   wait "$sums" || fail "could not download $base/SHA256SUMS
 $(cat "$work/SHA256SUMS.log")"
-  sums=
+  if [ -n "$app" ] && ! wait "$other"; then
+    # Versions before 0.9.0 do not have it.
+    if grep -qF "  $desk" "$work/SHA256SUMS"; then
+      fail "could not download $base/$desk
+$(cat "$app.log")"
+    fi
+    app=
+  fi
+  loads=
   still
-  step Downloaded "$(megabytes $(($(wc -c <"$file")))) MB for $os $arch" ""
-  want="$(awk -v name="$name" '$2 == name { print $1 }' "$work/SHA256SUMS")"
-  [ -n "$want" ] || fail "$name is missing from SHA256SUMS."
-  [ "$(sum "$file")" = "$want" ] || fail "the download does not match its checksum. Nothing was installed."
+  step Downloaded "$(megabytes $(($(size_of "$file") + $(size_of "$app")))) MB for $os $arch" ""
+  for each in "$name" ${app:+"$desk"}; do
+    want="$(awk -v name="$each" '$2 == name { print $1 }' "$work/SHA256SUMS")"
+    [ -n "$want" ] || fail "$each is missing from SHA256SUMS."
+    [ "$(sum "$work/$each")" = "$want" ] || fail "$each does not match its checksum. Nothing was installed."
+  done
   step Checked "it matches its checksum" ""
 
   tar -xzf "$file" -C "$work"
@@ -309,33 +461,33 @@ $(cat "$work/SHA256SUMS.log")"
     # Another one may have done all this while this one downloaded.
     older "$("$dir/t3tui" --version 2>/dev/null || true)" "$version" || exit 0
   fi
+  # T3 Desk first: the version of t3tui says that all of it is done.
+  why=
+  if [ -n "$app" ] && ! put_desk; then app=; else why=; fi
+  clear_stage
   mv -f "$fresh" "$dir/t3tui"
   fresh=
-  if [ -d "$work/window" ]; then
-    # What draws the app's own window, for `t3tui app`.
-    share="${XDG_DATA_HOME:-$HOME/.local/share}/t3tui/window"
-    mkdir -p "$share"
-    for file in "$work/window"/*; do
-      cp "$file" "$share/.new"
-      mv -f "$share/.new" "$share/${file##*/}"
-    done
-  fi
   version="$("$dir/t3tui" --version)" || fail "installed to $dir/t3tui, but it does not run here."
+  # Versions 0.5.0 to 0.9.1 were among the apps themselves, as T3TUI, which opened a terminal.
+  "$dir/t3tui" app remove >/dev/null 2>&1 </dev/null || true
   if [ -n "$before" ] && [ "$before" != "$version" ]; then
-    step Updated "$before to $version, in $(short "$dir")" ""
+    step Updated "$before to $version" ""
   else
-    step Installed "$version, in $(short "$dir")" "Installed t3tui $version to $dir/t3tui"
+    step Installed "$version" ""
   fi
-  if [ "${T3TUI_NO_APP:-}" != 1 ]; then
-    # Versions before 0.5.0 do not have it.
-    said="$("$dir/t3tui" app refresh 2>/dev/null || true)"
-    if [ -n "$said" ]; then step "In your apps" "as T3TUI" "$said"; fi
+  step t3tui "in $(short "$dir")" "Installed t3tui $version to $dir/t3tui"
+  if [ -n "$app" ]; then
+    step "T3 Desk" "among your apps" "Installed T3 Desk $(cat "$work/desk.version") to $place"
+  elif [ -n "$why" ]; then
+    skip "No T3 Desk" "$why"
   fi
   [ "${T3TUI_AUTO:-}" != 1 ] || exit 0
   add_to_path
   if [ "$fancy" = 1 ]; then
     if [ -n "$before" ]; then
-      printf '\n  %s\n\n' "A t3tui that is open goes on as it was until you start it again."
+      printf '\n  %s\n\n' "What is open goes on as it was until you start it again."
+    elif [ -n "$app" ]; then
+      printf '\n  %s\n\n' "Open ${bold}T3 Desk$off from your apps, or run ${bold}t3tui$off in a terminal."
     else
       printf '\n  %s\n\n' "Run ${bold}t3tui$off to start."
     fi

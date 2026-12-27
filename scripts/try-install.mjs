@@ -2,8 +2,8 @@
 // It needs node-pty.
 import assert from "node:assert/strict"
 import { spawn, spawnSync } from "node:child_process"
-import { chmodSync, existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
-import { homedir, tmpdir } from "node:os"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import xterm from "@xterm/headless"
@@ -28,7 +28,12 @@ for (let tries = 0; ; tries++) {
 const work = mkdtempSync(join(tmpdir(), "t3tui-try-"))
 const dir = join(work, "bin")
 const program = join(dir, windows ? "t3tui.exe" : "t3tui")
-const env = { ...process.env, HOME: homedir(), T3TUI_BASE_URL: base, T3TUI_INSTALL: dir, T3TUI_NO_MODIFY_PATH: "1", T3TUI_NO_APP: "1", TERM: "xterm-256color", LC_ALL: "en_US.UTF-8" }
+// T3 Desk goes to a home folder of its own, as if there were a screen. Windows has one Start menu, so
+// there only a machine of GitHub's gets it.
+const own = join(work, "own")
+mkdirSync(own)
+const T3TUI_NO_APP = windows && process.env.CI !== "true" ? "1" : ""
+const env = { ...process.env, HOME: own, XDG_DATA_HOME: "", DISPLAY: ":0", T3TUI_BASE_URL: base, T3TUI_INSTALL: dir, T3TUI_NO_MODIFY_PATH: "1", T3TUI_NO_APP, TERM: "xterm-256color", LC_ALL: "en_US.UTF-8" }
 const NATIVE = /web re(sponse|quest)|response stream|number of bytes|\[o+ |is incomplete/i
 
 /** Runs a command in a terminal, and returns each different screen of it. */
@@ -138,15 +143,15 @@ try {
     assert.ok(!narrow.raw.includes("%"), narrow.raw)
     console.log(`--- ${shell} with no room for a bar: ${narrow.spent} ms`)
     rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 })
-    let seen = await check(`a first install in ${shell}`, "Installing t3tui", shell, command, windows && shell === "pwsh.exe" ? { WT_SESSION: "made-up" } : {})
+    let seen = await check(`a first install in ${shell}`, "Installing t3native", shell, command, windows && shell === "pwsh.exe" ? { WT_SESSION: "made-up" } : {})
     if (seen >= narrow.spent + 1000) {
       // A busy machine can hold up one of them. A bar that takes time does so again.
       rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 })
-      seen = await check(`a first install in ${shell}, again`, "Installing t3tui", shell, command, {})
+      seen = await check(`a first install in ${shell}, again`, "Installing t3native", shell, command, {})
     }
     assert.ok(seen < narrow.spent + 1000, `The bar takes time of its own: ${seen} ms with it, and ${narrow.spent} ms without.`)
     if (only === "" && shell === shells[0]) {
-      await check("t3tui update", "Updating t3tui", program, ["update"])
+      await check("t3tui update", "Updating t3native", program, ["update"])
       await updatesItself()
     }
     rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 })

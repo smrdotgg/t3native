@@ -61,7 +61,6 @@ priv fn draw_over(mut a: app.App, mut f: frame.Frame) {
 /// looks broken otherwise.
 priv fn draw_no_mouse(a: app.App, mut f: frame.Frame) {
     if !a.warns() { return }
-    let end = if a.has_window { ", and in T3TUI's window." } else { "." }
     let lines: Vec<(str, str)> = if a.no_mouse is .Tmux {
         [
             ("", "tmux keeps clicks, the wheel and drags to itself."),
@@ -74,11 +73,10 @@ priv fn draw_no_mouse(a: app.App, mut f: frame.Frame) {
         [
             ("", "This terminal keeps clicks, the wheel and drags to"),
             ("", "itself. They work in Windows Terminal, which is free"),
-            ("", "in the Microsoft Store$end"),
+            ("", "in the Microsoft Store, and in T3 Desk."),
         ]
     }
     lines.push(("", ""))
-    if (a.no_mouse is .Terminal) && a.has_window { lines.push(("alt+m", "Open T3TUI in its own window")) }
     lines.push(("f1", "Every action has a key"))
     lines.push(("esc", "Hide this"))
     let plain = f.styles.id(ink.Style { fg: 0, bg: 11 })

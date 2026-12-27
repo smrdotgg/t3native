@@ -20,8 +20,8 @@ test "a line the person wrote stays, and so does one for another folder" {
     }
 }
 
-test "only t3tui's own files count as its settings" {
-    for name in ["app", "window.toml", "config.json", "config.json.12.tmp", "resume-17-3.json"] { assert uninstall.is_setting(name) }
+test "only their own files count as settings" {
+    for name in ["window.toml", "config.json", "config.json.12.tmp", "desktop.json", "unsent", "resume-17-3.json"] { assert uninstall.is_setting(name) }
     for name in ["config.json.bak", "config.json..tmp", "config.json.tmp", "resume-.json", "resume-a.json", "notes"] { assert uninstall.is_setting(name) == false }
 }
 
@@ -39,33 +39,48 @@ test "all of it goes, and nothing of anybody else's" {
         disk.make_folder("$home/real/.t3tui.lock")?
         disk.put(program, b"x", 0o755)?
         std.sys.Fs.symlink("$home/real", "$home/bin")?
-        let window = "$home/.local/share/t3tui/window"
-        disk.make_folder(window)?
-        disk.put("$window/alacritty", b"x", 0o755)?
+        // T3 Desk, as install.sh puts it on Linux. A Mac has all of it in one folder.
+        let share = "$home/.local/share"
+        let place = if disk.os() == .Mac { "$home/Applications/T3 Desk.app" } else { "$share/t3desk" }
+        let desk = if disk.os() == .Mac { "$place/Contents/MacOS/t3desk" } else { "$place/t3desk" }
+        disk.make_folder(disk.dirname(desk))?
+        disk.put(desk, b"x", 0o755)?
+        if disk.os() == .Linux {
+            std.sys.Fs.symlink(desk, "$home/real/t3desk")?
+            for folder in ["$share/applications", "$share/icons/hicolor/48x48/apps"] { disk.make_folder(folder)? }
+            disk.put("$share/applications/t3-desk.desktop", std.bytes.of_str("[Desktop Entry]\nExec=${apps.exec_quoted(desk)}\n"), 0o644)?
+            disk.put("$share/icons/hicolor/48x48/apps/t3-desk.png", b"x", 0o644)?
+            disk.put("$share/icons/hicolor/48x48/apps/other.png", b"x", 0o644)?
+        }
         disk.put("$home/.bashrc", std.bytes.of_str("a\n\n# t3tui\nexport PATH=\"$home/bin:$$PATH\"\nb\n"), 0o600)?
         disk.put("$home/.profile", std.bytes.of_str("\n# t3tui\nexport PATH=\"/opt/bin:$$PATH\"\n"), 0o644)?
         disk.make_folder("$home/.config/fish/conf.d")?
         disk.put("$home/.config/fish/conf.d/t3tui.fish", std.bytes.of_str("\n# t3tui\nset -gx PATH \"$home/real\" $$PATH\n"), 0o644)?
-        let _ = shortcut.add_app(program, false)?
+        disk.make_folder("$home/own/unsent")?
+        disk.put("$home/own/unsent/a.json", b"{}", 0o600)?
         disk.put("$home/own/config.json", b"{}", 0o600)?
         disk.put("$home/own/notes", b"mine", 0o600)?
 
         let said = uninstall.uninstall(program, false)?
-        assert said == "Removed t3tui from $home/real.\nYour servers and settings are still in $home/own. Delete that folder if you do not want them back."
-        assert !disk.exists("$home/real/t3tui") && !disk.exists("$home/real/.t3tui.lock") && !disk.exists("$home/.local/share/t3tui")
-        assert !disk.exists("$home/.local/share/applications/t3tui.desktop")
+        assert said == "Removed t3tui from $home/real, and T3 Desk.\nYour servers and settings are still in $home/own. Delete that folder if you do not want them back."
+        assert !disk.exists("$home/real/t3tui") && !disk.exists("$home/real/.t3tui.lock") && !disk.exists(place)
+        if disk.os() == .Linux {
+            assert !disk.exists("$home/real") || disk.names_in("$home/real").is_empty()
+            assert !disk.exists("$share/applications/t3-desk.desktop") && !disk.exists("$share/icons/hicolor/48x48/apps/t3-desk.png")
+            assert disk.exists("$share/icons/hicolor/48x48/apps/other.png")
+        }
         assert disk.text_of("$home/.bashrc")? == "a\nb\n"
         assert std.sys.Fs.stat("$home/.bashrc")?.mode & 0o777 == 0o600
         assert disk.text_of("$home/.profile")?.contains("/opt/bin")
         assert !disk.exists("$home/.config/fish/conf.d/t3tui.fish")
-        assert disk.exists("$home/own/config.json") && !disk.exists("$home/own/app")
+        assert disk.exists("$home/own/config.json") && disk.exists("$home/own/unsent/a.json")
 
         // Beside other programs, and with its settings.
         disk.put(program, b"x", 0o755)?
         disk.put("$home/real/other", b"x", 0o755)?
         disk.put("$home/.bashrc", std.bytes.of_str("# t3tui\nexport PATH=\"$home/bin:$$PATH\"\n"), 0o600)?
         let again = uninstall.uninstall(program, true)?
-        assert again.contains("other files in it") && again.contains("gone too")
+        assert again.starts_with("Removed t3tui from $home/real.") && again.contains("other files in it") && again.contains("gone too")
         assert disk.text_of("$home/.bashrc")?.contains("t3tui")
         assert disk.exists("$home/real/other") && !disk.exists(program)
         assert std.text.join(disk.names_in("$home/own"), " ") == "notes"

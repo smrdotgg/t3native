@@ -73,7 +73,7 @@ priv fn draw_no_mouse(a: app.App, mut f: frame.Frame) {
         [
             ("", "This terminal keeps clicks, the wheel and drags to"),
             ("", "itself. They work in Windows Terminal, which is free"),
-            ("", "in the Microsoft Store, and in T3 Desk."),
+            ("", "in the Microsoft Store."),
         ]
     }
     lines.push(("", ""))

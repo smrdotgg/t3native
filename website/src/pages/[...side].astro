@@ -35,7 +35,7 @@ const sides = [
     label: "T3 Desk at work: a new thread finds out why checkout is slow and fixes it, while another asks to run a command",
   },
 ]
-const says = (name: string) => `A native ${name} client for your T3 Code server`
+const says = "Native TUI and GUI clients for your T3 Code server"
 const shown = sides.find(({ id }) => id === side)!
 const systems = [{ id: "windows", name: "Windows" }, { id: "unix", name: "Mac / Linux" }]
 ---
@@ -45,8 +45,8 @@ const systems = [{ id: "windows", name: "Windows" }, { id: "unix", name: "Mac / 
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>t3native</title>
-    <meta name="description" content={says(shown.name)} />
+    <title>T3 Native</title>
+    <meta name="description" content={says} />
     {host !== HOST && <meta name="robots" content="noindex" />}
     <link rel="icon" type="image/svg+xml" href={icon} />
     <link rel="preload" as="image" href={shown.dark.poster} media="(prefers-color-scheme: dark)" />
@@ -54,17 +54,17 @@ const systems = [{ id: "windows", name: "Windows" }, { id: "unix", name: "Mac / 
   </head>
   <body>
     <nav>
-      <div class="tabs">
-        {sides.map(({ id, href, name }) => <a href={href} data-to={id} aria-current={id === side ? "page" : undefined}>{name}</a>)}
-      </div>
       <a href="https://github.com/smrdotgg/t3tui" target="_blank" rel="noopener">GitHub</a>
       <a href="https://x.com/smrdotgg" target="_blank" rel="noopener">Twitter</a>
     </nav>
     <main>
       <header>
         <div>
-          <h1>t3native</h1>
-          {sides.map(({ id, name }) => <p data-on={id}>{says(name)}</p>)}
+          <div class="title">
+            <h1>T3 Native</h1>
+            {sides.map(({ id, href, name }) => <a href={href} data-to={id} aria-current={id === side ? "page" : undefined}>{name}</a>)}
+          </div>
+          <p>{says}</p>
         </div>
         <form class="install" aria-label="Install">
           <fieldset class="tabs">
@@ -244,9 +244,7 @@ const systems = [{ id: "windows", name: "Windows" }, { id: "unix", name: "Mac / 
     margin: 0 auto;
     padding-bottom: 48px;
   }
-  a,
   button {
-    color: inherit;
     font: inherit;
   }
   :focus-visible,
@@ -256,24 +254,21 @@ const systems = [{ id: "windows", name: "Windows" }, { id: "unix", name: "Mac / 
   }
   nav {
     display: flex;
-    align-items: center;
+    justify-content: flex-end;
     gap: 24px;
     padding: 24px 0;
   }
-  nav a {
+  a {
     color: var(--dim);
     text-decoration: none;
   }
-  nav a:hover {
-    color: inherit;
+  a:is(:hover, [aria-current]) {
+    color: var(--text);
   }
   .tabs {
     display: flex;
     border: 0;
     padding: 0;
-  }
-  nav .tabs {
-    margin-right: auto;
   }
   .tabs > * {
     padding: 6px 14px;
@@ -288,7 +283,7 @@ const systems = [{ id: "windows", name: "Windows" }, { id: "unix", name: "Mac / 
   .tabs > :hover {
     color: var(--text);
   }
-  .tabs > :is([aria-current], :has(:checked)) {
+  .tabs > :has(:checked) {
     background: var(--on);
     color: var(--text);
   }
@@ -300,8 +295,19 @@ const systems = [{ id: "windows", name: "Windows" }, { id: "unix", name: "Mac / 
     gap: 40px 48px;
     padding: 16px 0 36px;
   }
+  .title {
+    display: flex;
+    align-items: baseline;
+    gap: min(18px, 4.6vw);
+    font-size: min(20px, 5.2vw);
+  }
+  .title [aria-current] {
+    text-decoration: underline 2px;
+    text-underline-offset: 6px;
+  }
   h1 {
-    font-size: 40px;
+    margin-right: min(14px, 2vw);
+    font-size: 2em;
     font-weight: 600;
     letter-spacing: -0.04em;
     line-height: 1.2;

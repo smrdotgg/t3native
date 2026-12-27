@@ -12,6 +12,7 @@ public static class Win {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
   [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr window, int x, int y, int width, int height, bool paint);
   [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr window, ref System.Drawing.Point point);
+  [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr window, ref System.Drawing.Rectangle size);
   [DllImport("user32.dll")] public static extern void mouse_event(uint what, uint x, uint y, uint data, UIntPtr more);
 }
 "@ -ReferencedAssemblies System.Drawing
@@ -25,6 +26,14 @@ function Save-Screen([string]$name) {
   $colors = @{}
   for ($y = 0; $y -lt [Math]::Min(700, $area.Height); $y += 2) { for ($x = 0; $x -lt [Math]::Min(1000, $area.Width); $x += 2) { $colors[$image.GetPixel($x, $y).ToArgb()] = 1 } }
   $colors.Count
+}
+# Clicks at a place in the window.
+function Click-At([IntPtr]$window, [int]$x, [int]$y) {
+  $point = New-Object Drawing.Point $x, $y
+  [Win]::ClientToScreen($window, [ref]$point) | Out-Null
+  [Windows.Forms.Cursor]::Position = $point
+  [Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
+  [Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
 }
 # Waits until there are so many books with what was not sent, of which this one has the text.
 function Wait-Books([int]$many, [string]$which, [string]$else) {
@@ -82,13 +91,22 @@ try {
   Save-Screen "-typed" | Out-Null
   if (-not (Select-String -LiteralPath $said -SimpleMatch '"text":"typed by keys"' -Quiet)) { throw "What was typed was not sent." }
   # The button that hides the sidebar.
-  $corner = New-Object Drawing.Point 24, 22
-  [Win]::ClientToScreen($app.MainWindowHandle, [ref]$corner) | Out-Null
-  [Windows.Forms.Cursor]::Position = $corner
-  [Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
-  [Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+  Click-At $app.MainWindowHandle 24 22
   Start-Sleep 2
   if ((Get-Content "$env:T3TUI_HOME\desktop.json" -Raw) -notmatch '"sidebar":false') { Save-Screen "-failed" | Out-Null; throw "The button in the top strip did nothing." }
+  # The project in the headline of a new thread, which is above the middle of a window without its sidebar.
+  [Windows.Forms.SendKeys]::SendWait("^n")
+  Start-Sleep 1
+  $size = New-Object Drawing.Rectangle
+  [Win]::GetClientRect($app.MainWindowHandle, [ref]$size) | Out-Null
+  Click-At $app.MainWindowHandle ([int]($size.Width / 2) + 180) ([int]($size.Height / 2) - 96)
+  Start-Sleep 1
+  Save-Screen "-projects" | Out-Null
+  [Windows.Forms.SendKeys]::SendWait("harbor{ENTER}")
+  Start-Sleep 1
+  [Windows.Forms.SendKeys]::SendWait("begun elsewhere{ENTER}")
+  Start-Sleep 2
+  if (-not (Select-String -LiteralPath $said -SimpleMatch '"projectId":"harbor","title":"begun elsewhere"' -Quiet)) { Save-Screen "-failed" | Out-Null; throw "The headline of a new thread did not change its project." }
   $books = "$env:T3TUI_HOME\unsent\*.json"
   $book = (Get-ChildItem $books).FullName
   [Windows.Forms.SendKeys]::SendWait("not sent yet")

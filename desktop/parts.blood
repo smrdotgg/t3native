@@ -109,7 +109,9 @@ priv fn close(mut v: ui.View<gui.Msg>, move p: Part) {
     v.end(move outer)
 }
 
-/// A part of the window at a place. It has nothing but what `body` puts in it.
+/// A part of the window at a place. It has nothing but what `body` puts in it. No other part beside it has
+/// its `key` and `n`: `ui` takes the first of two such parts for both, so a press on one does what the other
+/// is for.
 pub fn at(mut v: ui.View<gui.Msg>, key: str, n: u64, r: ui.Rect, look: ui.Style, body: |mut ui.View<gui.Msg>| -> ()) {
     let p = open(mut v, key, n, r, look)
     body(mut v)

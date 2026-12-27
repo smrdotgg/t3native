@@ -43,7 +43,7 @@ priv fn closed(mut v: ui.View<gui.Msg>, a: gui.App, r: ui.Rect) {
         let said = if a.composer.model == "" { "This agent is run by its provider" } else { "${a.composer.model} works here by itself, and takes no messages" }
         parts.text(mut v, a, said, 38.0, 0.0, inner.w - 44.0, inner.h, parts.ink(14.0, faces.TEXT, s.muted))
     }
-    parts.button(mut v, a, "parent", ui.Rect.new(r.x + r.w - 118.0, r.y + 8.0, 110.0, 28.0), "Open parent", .Ghost, true, gui.msg(.Parent))
+    parts.button(mut v, a, "open-parent", ui.Rect.new(r.x + r.w - 118.0, r.y + 8.0, 110.0, 28.0), "Open parent", .Ghost, true, gui.msg(.Parent))
 }
 
 priv fn below(mut v: ui.View<gui.Msg>, a: gui.App, r: ui.Rect) {
@@ -73,7 +73,7 @@ priv fn headline(mut v: ui.View<gui.Msg>, a: gui.App, r: ui.Rect) {
     parts.at(mut v, "headline", 0, ui.Rect.new(x, top, c.title_w + 8.0, high), ui.Style {}) { mut v => parts.text(mut v, a, c.title, 0.0, 0.0, c.title_w + 8.0, high, parts.ink(size, faces.STRONG, s.text)) }
     let wide = std.f32.min(room, r.w)
     let at = if one { ui.Rect.new(x + c.title_w - 4.0, top, wide, high) } else { ui.Rect.new(r.x + (r.w - wide) / 2.0, top + high, wide, high) }
-    parts.control(mut v, "project", 0, at, parts.lit(.None, s.hover, 8.0), "Choose the project", false, gui.msg(.PickProject)) { mut v =>
+    parts.control(mut v, "headline-project", 0, at, parts.lit(.None, s.hover, 8.0), "Choose the project", false, gui.msg(.PickProject)) { mut v =>
         parts.text(mut v, a, c.project, 4.0, 0.0, at.w - 28.0, high, parts.ink(size, faces.STRONG, s.muted))
         parts.icon(mut v, a, sign.CHEVRON_DOWN, at.w - 24.0, (high - 18.0) / 2.0 + 2.0, 18.0, s.muted)
     }
@@ -241,7 +241,7 @@ priv fn drawer(mut v: ui.View<gui.Msg>, a: gui.App) {
     let s = a.skin
     let c: view gui.Composer = a.composer
     let r = c.drawer
-    parts.at(mut v, "drawer", 0, r, ui.Style { bg: .Some(s.card), border: .Some(edge(s)), border_w: 1.0, radius: 16.0, shadow_blur: 8.0, shadow_dy: 1.0, shadow_alpha: if s.dark { 0.4 } else { 0.05 } }) { _v => }
+    parts.at(mut v, "composer-drawer", 0, r, ui.Style { bg: .Some(s.card), border: .Some(edge(s)), border_w: 1.0, radius: 16.0, shadow_blur: 8.0, shadow_dy: 1.0, shadow_alpha: if s.dark { 0.4 } else { 0.05 } }) { _v => }
     for i in 0..c.notes.len() { note(mut v, a, c.notes[i], i, ui.Rect.new(r.x, c.notes_y + i.to_f32() * gui.NOTE, r.w, gui.NOTE)) }
     if a.asked.on { asked(mut v, a) }
     if c.offers_at.h > 0.0 { offers(mut v, a) }

@@ -1,0 +1,133 @@
+/// The window as `ui` has it: what is drawn is pressed where it is, as `win` does it. The other tests press
+/// the app itself, and do not see which control `ui` takes a press for.
+namespace gui
+
+/// An app with what its controls said.
+priv struct Pressing { a: App, said: Vec<Msg> = [] }
+
+/// A control on screen, and what a screen reader calls it.
+priv struct Control { r: ui.Rect, said: str }
+
+priv fn test_draw(s: Pressing, mut v: ui.View<Msg>) { root_view.draw(mut v, s.a) }
+
+priv fn test_hear(mut s: Pressing, move said: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    s.said.push(move said)
+    c
+}
+
+priv fn test_scene(s: Pressing) -> ui.Scene<Msg> {
+    let out = ui.Scene.open<Msg>(4096, s.a.wide, s.a.tall)
+    let sh = ui.FakeShell {}
+    out.prefer(.Instant)
+    let _ = out.step_with(s, mut sh, ui.OutlineText {}, test_draw)
+    out
+}
+
+priv fn test_controls(w: ui.Scene<Msg>) -> Vec<Control> {
+    let out: Vec<Control> = []
+    let decl = w.slab.v.decl
+    for i in 0..decl.len() {
+        if decl.msg[i] is .None { continue }
+        let said = ""
+        for mark in decl.marks {
+            if mark.node.to_u64() != i || mark.value_len == 0 { continue }
+            let from = mark.value_at.to_u64()
+            said = std.text.from_utf8_lossy(decl.bytes[from..from + mark.value_len.to_u64()].to_vec())
+        }
+        out.push(Control { r: w.slab.shown.presented[i], said })
+    }
+    out
+}
+
+/// How many parts have the key of another one beside them. `ui` tells parts by their keys, and takes the
+/// first one for all that have the same.
+priv fn test_doubles(w: ui.Scene<Msg>) -> i64 {
+    let out: i64 = 0
+    for each in ui.lint_layout(w, ui.LayoutLintConfig {}) { if each.rule is .DuplicateSiblingKey { out += 1 } }
+    out
+}
+
+/// Presses the control of this name in its middle, and does what it says.
+priv fn test_press(mut s: Pressing, name: str) needs { rule.Meter } {
+    let w = test_scene(s)
+    let found: Option<ui.Rect> = .None
+    for each in test_controls(w) { if each.said == name { found = .Some(each.r) } }
+    assert found is .Some(_)
+    let .Some(r) = found else { return }
+    let (x, y): (f32, f32) = (r.x + r.w / 2.0, r.y + r.h / 2.0)
+    assert !s.a.down(x, y, false)
+    w.input_with(mut s, .Down { x, y }, test_draw, test_hear)
+    assert !s.a.up()
+    w.input_with(mut s, .Up { x, y }, test_draw, test_hear)
+    for each in move std.mem.replace(mut s.said, []) { s.a.act(each) }
+    s.a.prepare()
+}
+
+test "the project in the headline of a new thread opens the list of them" {
+    provide { rule.Meter.Even } {
+        let s = Pressing { a: test_app() }
+        s.a.client.new_thread("p")
+        test_go(mut s.a)
+        test_press(mut s, "Choose the project")
+        assert s.a.client.picker.on && s.a.client.picker.title == "Project"
+        // The one in the strip at the top begins a new thread.
+        assert test_key(mut s.a, .Escape)
+        let had = s.a.client.draft.id
+        test_press(mut s, "New thread in shop")
+        assert !s.a.client.picker.on && s.a.client.draft.id != had
+    }
+}
+
+/// The app with something else on screen for each number, or none after the last one.
+priv fn test_screen(n: i64) -> Option<App> needs { rule.Meter } {
+    let a = test_app()
+    match n {
+        0 => a.client.new_thread("p")
+        1 => test_thread(mut a)
+        2 => test_asks(mut a)
+        3 | 4 => {
+            // An agent that takes no messages, with the terminal open. What is offered comes out from under
+            // the composer of another one.
+            if n == 3 { test_as(mut a, "t1", "'runs':[],'visibleTurnItems':[]") } else { test_thread(mut a) }
+            a.client.around.terminals = [pane.TerminalRow { thread_id: "t1", id: "term-1", label: "Terminal 1" }, pane.TerminalRow { thread_id: "t1", id: "term-2", label: "Terminal 2" }]
+            a.client.open_terminal("term-1", "", false)
+            test_go(mut a)
+            if n == 3 {
+                let slot = a.client.kept().to_u64()
+                a.client.session.kept[slot].raw = test_json("{'id':'t1','projectId':'p','title':'One','creationSource':'provider','lineage':{'relationshipToParent':'subagent','parentThreadId':'t2'}}")
+                assert a.client.read_only() && a.client.parent() == "t2"
+            } else {
+                a.client.completions = [client.Completion { label: "/review", detail: "Review the changes", run: act.none() }]
+            }
+        }
+        5 => a.panel = true
+        6 => a.run(.TitleMenu, "", 0)
+        7 => a.open_palette()
+        8 => a.client.add_project()
+        9 => a.client.ask_server("")
+        10 => test_cmd(mut a, 'u')
+        _ => {
+            if n - 11 >= CHAPTERS.len().to_i64() { return .None }
+            test_cmd(mut a, ',')
+            a.open_chapter(n - 11)
+        }
+    }
+    a.redraw()
+    test_go(mut a)
+    if n == 3 || n == 4 { assert a.plan.drawer.h > 0.0 }
+    if n == 4 { assert a.composer.drawer.h > 0.0 }
+    .Some(a)
+}
+
+test "no two parts beside each other have one key" {
+    provide { rule.Meter.Even } {
+        let n: i64 = 0
+        while test_screen(n) is .Some(a) {
+            let w = test_scene(Pressing { a })
+            assert test_controls(w).len() > 0
+            assert (n, test_doubles(w)) == (n, 0)
+            n += 1
+        }
+        assert n == 11 + CHAPTERS.len().to_i64()
+    }
+}

@@ -37,6 +37,7 @@ if [ "$(uname -s)" = Linux ]; then
   text() { xdotool type --delay 30 "$1"; }
   enter() { xdotool key Return; }
   palette() { xdotool key ctrl+k; }
+  new() { xdotool key ctrl+n; }
   toggle="24 22"
 else
   program="$HOME/Applications/T3 Desk.app/Contents/MacOS/t3desk"
@@ -76,6 +77,22 @@ until_there '"text":"typed by keys"' "$work/demo.log" "What was typed was not se
 # The button that hides the sidebar is in the strip where a Mac has the title of a window.
 click $toggle
 until_there '"sidebar":false' "$T3TUI_HOME/desktop.json" "The button in the top strip did nothing."
+if [ "$(uname -s)" = Linux ]; then
+  # The project in the headline of a new thread, which is above the middle of a window without its sidebar.
+  size=$(xdotool getwindowgeometry --shell "$(xdotool search --onlyvisible --pid $app | tail -n 1)")
+  wide=$(echo "$size" | sed -n 's/^WIDTH=//p')
+  tall=$(echo "$size" | sed -n 's/^HEIGHT=//p')
+  new
+  sleep 1
+  click $((wide / 2 + 180)) $((tall / 2 - 96))
+  sleep 1
+  take "${picture%.png}-projects.png"
+  text "harbor"
+  enter
+  text "begun elsewhere"
+  enter
+  until_there '"projectId":"harbor","title":"begun elsewhere"' "$work/demo.log" "The headline of a new thread did not change its project."
+fi
 click $toggle
 until_there '"sidebar":true' "$T3TUI_HOME/desktop.json" "The button in the top strip did nothing the second time."
 if [ "$(uname -s)" = Darwin ]; then

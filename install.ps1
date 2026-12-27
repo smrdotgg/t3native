@@ -11,6 +11,8 @@
   $ErrorActionPreference = "Stop"
   $ProgressPreference = "SilentlyContinue"
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+  # Windows PowerShell has two connections to a host at most, and one more download would wait for them.
+  [Net.ServicePointManager]::DefaultConnectionLimit = 8
 
   if (-not [Environment]::Is64BitOperatingSystem) { throw "t3native needs 64-bit Windows." }
 

@@ -1,14 +1,17 @@
 ---
 // One page with two sides, t3tui and T3 Desk. Each has an address, and both hold all of it, so that a
-// click on a tab only turns it over.
+// click on a tab only shows the other. Light or dark is up to the browser.
 import icon from "../../../docs/icon.svg?url"
 import { HOST } from "../../scripts/branch.mjs"
 import tuiAv1 from "../video/demo.av1.mp4?url"
 import tuiH264 from "../video/demo.h264.mp4?url"
 import tuiPoster from "../video/poster.webp?url"
-import guiAv1 from "../video/desk.av1.mp4?url"
-import guiH264 from "../video/desk.h264.mp4?url"
-import guiPoster from "../video/desk.webp?url"
+import darkAv1 from "../video/desk.dark.av1.mp4?url"
+import darkH264 from "../video/desk.dark.h264.mp4?url"
+import darkPoster from "../video/desk.dark.webp?url"
+import lightAv1 from "../video/desk.light.av1.mp4?url"
+import lightH264 from "../video/desk.light.h264.mp4?url"
+import lightPoster from "../video/desk.light.webp?url"
 
 export const getStaticPaths = () => [{ params: { side: undefined } }, { params: { side: "gui" } }]
 const side = Astro.params.side ?? "tui"
@@ -19,13 +22,16 @@ const command = (name: string) => [
   { system: "windows", text: `irm https://${host}/${name}.ps1 | iex` },
   { system: "unix", text: `curl -fsSL https://${host}/${name}.sh | sh` },
 ]
+// The terminal has one video. In light its colors are turned round, as a light terminal's are.
+const terminal = { av1: tuiAv1, h264: tuiH264, poster: tuiPoster }
 const sides = [
   {
-    id: "tui", href: "/", name: "TUI", commands: command("install"), poster: tuiPoster, av1: tuiAv1, h264: tuiH264, width: 2576, height: 1360,
+    id: "tui", href: "/", name: "TUI", commands: command("install"), dark: terminal, light: terminal, width: 2576, height: 1360,
     label: "t3tui at work: a new thread finds out why checkout is slow and fixes it, while another asks to run a command",
   },
   {
-    id: "gui", href: "/gui", name: "GUI", commands: command("install-desk"), poster: guiPoster, av1: guiAv1, h264: guiH264, width: 2064, height: 1088,
+    id: "gui", href: "/gui", name: "GUI", commands: command("install-desk"), width: 2064, height: 1088,
+    dark: { av1: darkAv1, h264: darkH264, poster: darkPoster }, light: { av1: lightAv1, h264: lightH264, poster: lightPoster },
     label: "T3 Desk at work: a new thread finds out why checkout is slow and fixes it, while another asks to run a command",
   },
 ]
@@ -43,7 +49,8 @@ const systems = [{ id: "windows", name: "Windows" }, { id: "unix", name: "Mac / 
     <meta name="description" content={says(shown.name)} />
     {host !== HOST && <meta name="robots" content="noindex" />}
     <link rel="icon" type="image/svg+xml" href={icon} />
-    <link rel="preload" as="image" href={shown.poster} />
+    <link rel="preload" as="image" href={shown.dark.poster} media="(prefers-color-scheme: dark)" />
+    <link rel="preload" as="image" href={shown.light.poster} media="(prefers-color-scheme: light)" />
   </head>
   <body>
     <nav>
@@ -90,10 +97,14 @@ const systems = [{ id: "windows", name: "Windows" }, { id: "unix", name: "Mac / 
           }
         </script>
       </header>
-      <div class="coin">
+      <div class="screen">
         {
-          sides.map(({ id, poster, av1, h264, width, height, label }) => (
-            <video id={id} poster={poster} width={width} height={height} muted loop playsinline data-av1={av1} data-h264={h264} aria-label={label} />
+          sides.map(({ id, dark, light, width, height, label }) => (
+            <video
+              id={id} width={width} height={height} muted loop playsinline aria-label={label}
+              data-dark-av1={dark.av1} data-dark-h264={dark.h264} data-light-av1={light.av1} data-light-h264={light.h264}
+              style={`--dark: url(${dark.poster}); --light: url(${light.poster})`}
+            />
           ))
         }
       </div>
@@ -153,9 +164,10 @@ const systems = [{ id: "windows", name: "Windows" }, { id: "unix", name: "Mac / 
 
       // Safari plays a video only from a server that sends parts of a file, and Cloudflare's static
       // files come whole. So the page gets the file itself, and plays it from memory.
+      const light = matchMedia("(prefers-color-scheme: light)")
       async function load(video: HTMLVideoElement) {
-        const plays = video.canPlayType('video/mp4; codecs="av01.0.12M.08"') === "probably"
-        const file = await fetch((plays ? video.dataset["av1"] : video.dataset["h264"]) ?? "")
+        const kind = video.canPlayType('video/mp4; codecs="av01.0.12M.08"') === "probably" ? "Av1" : "H264"
+        const file = await fetch(video.dataset[`${light.matches ? "light" : "dark"}${kind}`] ?? "")
         if (!file.ok) throw new Error(`${file.url}: ${file.status}`)
         video.src = URL.createObjectURL(await file.blob())
         await new Promise((done) => video.addEventListener("loadeddata", done, { once: true }))
@@ -167,6 +179,10 @@ const systems = [{ id: "windows", name: "Windows" }, { id: "unix", name: "Mac / 
       first.controls = second.controls = !plays
       await load(second)
       if (plays) join(first, second)
+      light.addEventListener("change", async () => {
+        await load(video("gui"))
+        if (plays) join(video("tui"), video("gui"))
+      })
     </script>
   </body>
 </html>
@@ -178,20 +194,12 @@ const systems = [{ id: "windows", name: "Windows" }, { id: "unix", name: "Mac / 
     font-display: swap;
     src: url("geist/fonts/geist-mono/GeistMono-Variable.woff2") format("woff2");
   }
-  /* Said to be colors, so that all of them can go over to the other side together. */
-  @property --back { syntax: "<color>"; inherits: true; initial-value: #000; }
-  @property --text { syntax: "<color>"; inherits: true; initial-value: #000; }
-  @property --dim { syntax: "<color>"; inherits: true; initial-value: #000; }
-  @property --line { syntax: "<color>"; inherits: true; initial-value: #000; }
-  @property --field { syntax: "<color>"; inherits: true; initial-value: #000; }
-  @property --on { syntax: "<color>"; inherits: true; initial-value: #000; }
   * {
     box-sizing: border-box;
     margin: 0;
   }
   html {
-    --turn: 0.6s;
-    color-scheme: dark;
+    color-scheme: light dark;
     --back: #000;
     --text: #e6e7eb;
     --dim: #92959f;
@@ -199,17 +207,29 @@ const systems = [{ id: "windows", name: "Windows" }, { id: "unix", name: "Mac / 
     --field: #0b0b0d;
     --on: #17181b;
     background: var(--back);
-    transition: var(--turn);
-    transition-property: --back, --text, --dim, --line, --field, --on;
   }
   html[data-side="gui"] {
-    color-scheme: light;
-    --back: #fff;
-    --text: #17181b;
-    --dim: #666973;
-    --line: #d9dade;
-    --field: #fafafb;
-    --on: #ededf0;
+    --back: #0a0e19;
+    --line: #262c3d;
+    --field: #0f1422;
+    --on: #1a2133;
+  }
+  @media (prefers-color-scheme: light) {
+    html {
+      --back: #fff;
+      --text: #17181b;
+      --dim: #666973;
+      --line: #d9dade;
+      --field: #fafafb;
+      --on: #ededf0;
+    }
+    html[data-side="gui"] {
+      --back: #eef2fa;
+      --dim: #5d6170;
+      --line: #ced5e4;
+      --field: #f8fafe;
+      --on: #dfe5f2;
+    }
   }
   html[data-side="tui"] [data-on="gui"],
   html[data-side="gui"] [data-on="tui"] {
@@ -339,34 +359,33 @@ const systems = [{ id: "windows", name: "Windows" }, { id: "unix", name: "Mac / 
     background: var(--on);
     color: var(--text);
   }
-  .coin {
-    display: grid;
-    transform-style: preserve-3d;
-    transform: perspective(2400px);
-    transition: transform var(--turn) ease-in-out;
-  }
-  html[data-side="gui"] .coin {
-    transform: perspective(2400px) rotateY(180deg);
+  .screen {
+    position: relative;
+    outline: 1px solid var(--line);
   }
   video {
-    grid-area: 1 / 1;
     display: block;
     width: 100%;
     height: auto;
     aspect-ratio: 2576 / 1360;
     object-fit: cover;
-    outline: 1px solid var(--line);
-    backface-visibility: hidden;
-    /* Gone from the moment that it is on its edge. */
+    /* Until the video is there. */
+    background: var(--dark) 0 0 / cover;
+  }
+  @media (prefers-color-scheme: light) {
+    video {
+      background-image: var(--light);
+    }
+    #tui {
+      filter: invert(1) hue-rotate(180deg);
+    }
+  }
+  /* Not shown, it still plays along. */
+  html[data-side="tui"] #gui,
+  html[data-side="gui"] #tui {
+    position: absolute;
+    top: 0;
     visibility: hidden;
-    transition: visibility 0s calc(var(--turn) / 2);
-  }
-  #gui {
-    transform: rotateY(180deg);
-  }
-  html[data-side="tui"] #tui,
-  html[data-side="gui"] #gui {
-    visibility: visible;
   }
   @media (max-width: 700px) {
     header {
@@ -388,16 +407,12 @@ const systems = [{ id: "windows", name: "Windows" }, { id: "unix", name: "Mac / 
     video {
       aspect-ratio: 1243 / 1360;
       object-position: 47.4% 0;
+      background-position: 47.4% 0;
     }
     #gui {
       aspect-ratio: 1150 / 1088;
       object-position: 45.1% 0;
-      align-self: start;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    html {
-      --turn: 0s;
+      background-position: 45.1% 0;
     }
   }
 </style>

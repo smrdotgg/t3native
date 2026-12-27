@@ -1,4 +1,4 @@
-// Records the video of T3 Desk for the website, on Linux: node video/desk.mjs <t3desk>
+// Records the video of T3 Desk for the website, on Linux: node video/desk.mjs <t3desk> <dark or light>
 //   FFMPEG=…    an ffmpeg with libaom-av1, libx264 and x11grab (default: the one on the PATH)
 //   STILLS=ms,… only takes pictures at these times, as PNGs
 // It needs Xvfb, xdotool and a Vulkan driver, such as Mesa's that draws without a card. The app is the real
@@ -10,7 +10,7 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url))
-const program = process.argv[2]
+const [program, theme = "dark"] = process.argv.slice(2)
 const ffmpeg = process.env.FFMPEG ?? "ffmpeg"
 const work = process.env.WORK ?? here("../.video")
 const PORT = "4793"
@@ -25,7 +25,7 @@ const wait = (ms) => new Promise((done) => setTimeout(done, ms))
 rmSync(work, { recursive: true, force: true })
 mkdirSync(work, { recursive: true })
 const kept = mkdtempSync(join(tmpdir(), "t3desk-video-"))
-writeFileSync(join(kept, "desktop.json"), JSON.stringify({ theme: "light", zoom: ZOOM, width: (WIDTH * 100) / ZOOM, height: (HEIGHT * 100) / ZOOM, sidebarWidth: 256, panelWidth: 520, drawerHeight: 270, shelves: { working: true }, lookForUpdates: false }))
+writeFileSync(join(kept, "desktop.json"), JSON.stringify({ theme, zoom: ZOOM, width: (WIDTH * 100) / ZOOM, height: (HEIGHT * 100) / ZOOM, sidebarWidth: 256, panelWidth: 520, drawerHeight: 270, shelves: { working: true }, lookForUpdates: false }))
 
 // Any screen that is free.
 const screen = spawn("Xvfb", ["-displayfd", "3", "-screen", "0", `${WIDTH}x${HEIGHT}x24`, "-nolisten", "tcp", "-noreset"], { stdio: ["ignore", "ignore", "ignore", "pipe"] })
@@ -124,7 +124,7 @@ end()
 rmSync(kept, { recursive: true, force: true })
 if (!camera) process.exit(0)
 
-const out = (name) => here(`../src/video/${name}`)
+const out = (name) => here(`../src/video/desk.${theme}.${name}`)
 const size = (name) => console.log(name, `${Math.round(statSync(out(name)).size / 1024)} KB`)
 const cut = `trim=start=${(from + BEGINS) / 1000}:duration=${LENGTH / 1000},setpts=PTS-STARTPTS`
 const run = (name, ...options) => new Promise((done, fail) => {
@@ -133,8 +133,8 @@ const run = (name, ...options) => new Promise((done, fail) => {
 })
 const film = ["-vf", `${cut},scale=out_color_matrix=bt709:out_range=tv,format=yuv420p`, "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-color_range", "tv", "-an", "-g", "9999", "-movflags", "+faststart"]
 await Promise.all([
-  run("desk.webp", "-vf", cut, "-frames:v", "1", "-c:v", "libwebp", "-lossless", "1", "-compression_level", "6"),
-  run("desk.h264.mp4", ...film, "-c:v", "libx264", "-crf", process.env.H264_CRF ?? "20", "-preset", "veryslow", "-tune", "animation"),
-  run("desk.av1.mp4", ...film, "-c:v", "libaom-av1", "-crf", process.env.AV1_CRF ?? "26", "-b:v", "0", "-cpu-used", "5", "-row-mt", "1", "-tiles", "2x1", "-aom-params", "tune-content=screen:enable-palette=1:enable-intrabc=1"),
+  run("webp", "-vf", cut, "-frames:v", "1", "-c:v", "libwebp", "-lossless", "1", "-compression_level", "6"),
+  run("h264.mp4", ...film, "-c:v", "libx264", "-crf", process.env.H264_CRF ?? "20", "-preset", "veryslow", "-tune", "animation"),
+  run("av1.mp4", ...film, "-c:v", "libaom-av1", "-crf", process.env.AV1_CRF ?? "26", "-b:v", "0", "-cpu-used", "5", "-row-mt", "1", "-tiles", "2x1", "-aom-params", "tune-content=screen:enable-palette=1:enable-intrabc=1"),
 ])
 process.exit(0)

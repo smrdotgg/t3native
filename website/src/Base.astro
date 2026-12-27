@@ -61,6 +61,41 @@ const description = "Native clients for your T3 Code server: t3tui in the termin
   html[data-os="windows"] [data-for="unix"] {
     display: none !important;
   }
+  /* The install commands. How they look is up to each design. */
+  .get button {
+    border: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  /* The line fills it, so that two of them side by side end alike. */
+  .get-one {
+    display: flex;
+    flex-direction: column;
+  }
+  .get-line {
+    display: flex;
+    flex: 1;
+    align-items: stretch;
+    cursor: copy;
+  }
+  .get-line code {
+    flex: 1;
+    overflow-wrap: anywhere;
+    /* One click takes all of it. */
+    -webkit-user-select: all;
+    user-select: all;
+  }
+  .get-line button {
+    flex: none;
+  }
+  .demo {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
   .designs {
     position: fixed;
     z-index: 1000;

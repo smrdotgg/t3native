@@ -1,175 +1,68 @@
 ---
-// The page is a tape measure, one second long. Where a thing is on it is when it happens.
+// A tape measure of milliseconds. Where a thing is on it is when it happens.
 import "@fontsource/barlow-condensed/500.css"
 import "@fontsource/barlow-condensed/700.css"
 import "@fontsource/barlow-condensed/800.css"
-import aside from "../../../docs/aside.svg?url"
 import desk from "../../../docs/desk.png?url"
 import Base from "../Base.astro"
-import { BLOOD, FRAME, INSTALL, KEY, MEASURED, MEASURED_BY, MEMORY, ms, READY, REPO, T3CODE, TWITTER, VERSION } from "../facts"
+import Demo from "../Demo.astro"
+import { FRAME, MEASURED_BY, ms, READY, REPO, TWITTER, VERSION, WHAT } from "../facts"
+import Install from "../Install.astro"
 
-/** Pixels in a millisecond. */
-const PX = 20
-const at = (time: number) => `top:${Math.round(time * PX)}px`
-const tens = Array.from({ length: 100 }, (_, i) => (i + 1) * 10)
-const clients = [
-  { at: 66, name: "t3tui", kind: "for the terminal", picture: aside, alt: "t3tui: threads at the left, a conversation, and the panel beside it", install: INSTALL.tui, text: "Threads, diffs, approvals, terminals and usage, drawn in characters. The mouse works too." },
-  { at: 122, name: "T3 Desk", kind: "for the desktop", picture: desk, alt: "T3 Desk: threads at the left, a conversation, and its changes at the right", install: INSTALL.gui, text: "The same client in a window of its own. It draws on the graphics card, with no browser in it." },
-]
+/** The milliseconds that are as wide as the page. */
+const LONG = 21
+const at = (time: number) => `left:${((time / LONG) * 100).toFixed(2)}%`
 ---
 
 <Base design="second" color="#111111">
   <header>
-    <nav>
-      <a href={REPO}>GitHub</a>
-      <a href={TWITTER}>Twitter</a>
-      <a href="#end">Skip to 1 s</a>
-    </nav>
-    <h1>t3native</h1>
-    <p>Native clients for your <a href={T3CODE}>T3 Code</a> server. One for the terminal, one for the desktop. This page is a tape measure, one second long. You press enter where it begins.</p>
-    <div class="badge" aria-hidden="true"><b>1 s</b><span>1000 ms</span></div>
-    <div class="slot"></div>
+    <nav><span>Alpha {VERSION}</span><a href={REPO}>GitHub</a><a href={TWITTER}>Twitter</a></nav>
+    <div>
+      <h1>t3native</h1>
+      <p set:html={WHAT} />
+    </div>
+    <Install />
   </header>
 
-  <main style={`height:${1000 * PX}px`}>
-    <div class="ticks" aria-hidden="true"></div>
-    <div class="numbers" aria-hidden="true">{tens.map((time) => <b class:list={{ hundred: time % 100 === 0 }} style={at(time)}>{time}</b>)}</div>
-
-    <section class="event" style={at(0)}><h2>Enter</h2></section>
-    <section class="event" style={at(FRAME)}>
-      <h2>{ms(FRAME)} ms <span>First frame</span></h2>
-      <p>t3tui has drawn its whole screen.</p>
-    </section>
-    <section class="event now" style={at(READY)}>
-      <h2>{ms(READY)} ms <span>Ready</span></h2>
-      <p>Your threads and your last conversation are on it. Type. That took about one frame of a 60 Hz screen.</p>
-    </section>
-
-    <section class="loud" style={at(36)}><h2>The rest of this second is yours.</h2></section>
-
-    {
-      clients.map((client) => (
-        <section class="client" style={at(client.at)}>
-          <div>
-            <h2>{client.name} <span>{client.kind}</span></h2>
-            <p>{client.text}</p>
-            <div class="install">
-              <div class="pick">
-                <button type="button" data-os-pick="unix">Mac / Linux</button>
-                <button type="button" data-os-pick="windows">Windows</button>
-              </div>
-              {(["unix", "windows"] as const).map((system) => (
-                <button class="command" type="button" data-for={system} data-copy={client.install[system]}>
-                  <code>{client.install[system]}</code>
-                  <span data-label>Copy</span>
-                </button>
-              ))}
-            </div>
-          </div>
-          <img src={client.picture} alt={client.alt} loading="lazy" />
-        </section>
-      ))
-    }
-
-    <section class="event red" style={at(100)}>
-      <h2>100 ms <span>Still feels instant</span></h2>
-      <p>The limit <a href="https://www.nngroup.com/articles/response-times-3-important-limits/">Jakob Nielsen gave</a> in 1993. t3tui has been waiting for you for {Math.round(100 - READY)} ms.</p>
-    </section>
-
-    <section class="event key" style={at(176)}>
-      <i style={`height:${KEY * PX}px`}></i>
-      <h2>{ms(KEY)} ms <span>One key press</span></h2>
-      <p>From the key to the new screen. The black line above is that long.</p>
-    </section>
-
-    <section class="event" style={at(200)}>
-      <h2>{MEMORY} MB <span>Memory in use</span></h2>
-      <p>With eight threads listed and one open. The download is under 7 MB.</p>
-    </section>
-
-    <section class="event" style={at(250)}>
-      <h2>250 ms <span>You notice something</span></h2>
-      <p>About how long a person takes to react to a light.</p>
-    </section>
-
-    <section class="alpha" style={at(300)}>
-      <h2>Alpha</h2>
-      <p>Both clients are under heavy development. Things will break, and they will change under you. t3tui updates itself. For T3 Desk, run the install command again.</p>
-      <p><a href={`${REPO}/issues`}>Tell us what broke</a></p>
-    </section>
-
-    <section class="event" style={at(400)}>
-      <h2>400 ms <span>End of a slow blink</span></h2>
-    </section>
-
-    <section class="loud" style={at(480)}>
-      <h2>You have been here <output id="here">0.0</output> s.</h2>
-      <p>t3tui could have started <output id="starts">0</output> times.</p>
-    </section>
-
-    <section class="event" style={at(620)}>
-      <h2>620 ms <span>Written in <a href={BLOOD}>Blood</a></span></h2>
-      <p>A language that compiles to a native program. Nothing to install first, and no runtime to wait for.</p>
-    </section>
-
-    <section class="event" style={at(760)}>
-      <h2>760 ms <span>Your agents are on the server</span></h2>
-      <p>On this laptop, a dev box over SSH, or your tailnet. Quit whenever you like: they keep working.</p>
-    </section>
-
-    <section class="event" style={at(900)}><h2>900 ms <span>Nothing happens here</span></h2></section>
+  <main>
+    <div class="tape">
+      <div class="ticks" aria-hidden="true">{Array.from({ length: LONG - 1 }, (_, i) => <b class:list={{ ten: (i + 1) % 10 === 0 }} style={at(i + 1)}>{i + 1}</b>)}</div>
+      <p style={at(0)}><span><b>0 ms</b> Enter</span></p>
+      <p style={at(FRAME)}><span><b>{ms(FRAME)} ms</b> First frame</span></p>
+      <p class="now" style={at(READY)}><span><b><a href={MEASURED_BY}>{ms(READY)} ms</a></b> Your threads</span></p>
+    </div>
+    <Demo />
   </main>
 
-  <footer id="end">
-    <h2>One second.</h2>
-    <p>{Math.round(1000 - READY)} ms of it was yours.</p>
-    <p class="small">{MEASURED} <a href={MEASURED_BY}>Measure it yourself.</a></p>
-    <p class="small">t3native {VERSION}, alpha, MIT. An independent project, not made by the T3 Code team. <a href={REPO}>GitHub</a> <a href={TWITTER}>Twitter</a></p>
+  <footer>
+    <div>
+      <h2>Also in a window</h2>
+      <p>The same client as a desktop app. It draws on your graphics card, with no browser in it.</p>
+      <p>Both are alpha. <a href={`${REPO}/issues`}>Tell us what breaks.</a></p>
+    </div>
+    <img src={desk} width="1420" height="880" alt="T3 Desk: threads at the left, a conversation, and its changes at the right" loading="lazy" />
   </footer>
-
-  <div class="clock" aria-hidden="true"><b id="clock">0</b> ms</div>
 </Base>
-
-<script>
-  const PX = 20
-  const main = document.querySelector("main")!
-  const clock = document.querySelector("#clock")!
-  const show = () => {
-    const at = Math.min(1000, Math.max(0, (innerHeight * 0.5 - main.getBoundingClientRect().top) / PX))
-    clock.textContent = at.toFixed(at < 100 ? 1 : 0)
-    clock.parentElement!.classList.toggle("off", main.getBoundingClientRect().top > 0)
-  }
-  addEventListener("scroll", show, { passive: true })
-  addEventListener("resize", show)
-  show()
-  const READY = Number(document.querySelector<HTMLElement>(".now h2")!.textContent!.trim().split(" ")[0])
-  const here = document.querySelector("#here")!
-  const starts = document.querySelector("#starts")!
-  setInterval(() => {
-    const time = performance.now()
-    here.textContent = (time / 1000).toFixed(1)
-    starts.textContent = Math.floor(time / READY).toLocaleString("en")
-  }, 100)
-</script>
 
 <style is:global>
   :root {
     --tape: #ffd400;
     --ink: #111;
     --red: #d4001a;
-    --rule: clamp(84px, 13vw, 170px);
+    --rule: clamp(76px, 12vw, 160px);
+    --edge: clamp(16px, 4vw, 56px);
   }
   body {
-    background: var(--tape);
-    color: var(--ink);
-    font: 500 21px/1.35 "Barlow Condensed", "Arial Narrow", sans-serif;
+    background: var(--ink);
+    color: #fff;
+    font: 500 22px/1.35 "Barlow Condensed", "Arial Narrow", sans-serif;
   }
   a {
     color: inherit;
     text-underline-offset: 3px;
   }
   :focus-visible {
-    outline: 3px solid var(--red);
+    outline: 3px solid #fff;
     outline-offset: 3px;
   }
   h1,
@@ -178,316 +71,192 @@ const clients = [
     margin: 0;
   }
   header {
-    position: relative;
-    z-index: 2;
-    background: var(--ink);
-    color: #fff;
-    padding: 20px clamp(16px, 4vw, 56px) 44px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 clamp(24px, 4vw, 60px);
+    align-items: end;
+    padding: 18px var(--edge) 28px;
   }
   header nav {
+    grid-column: 1 / -1;
     display: flex;
-    justify-content: flex-end;
     gap: 24px;
   }
-  header h1 {
-    font-size: clamp(76px, 17vw, 250px);
-    font-weight: 800;
-    line-height: 0.82;
-    letter-spacing: -0.02em;
-    margin: 8px 0 24px -0.04em;
-  }
-  header p {
-    max-width: 46ch;
-    font-size: clamp(21px, 2vw, 27px);
-  }
-  .badge {
-    position: absolute;
-    right: clamp(20px, 7vw, 110px);
-    bottom: 48px;
-    display: grid;
-    align-content: center;
-    width: clamp(110px, 20vw, 290px);
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: var(--red);
-    color: #fff;
-    text-align: center;
-    line-height: 0.9;
-  }
-  .badge b {
-    font-size: clamp(56px, 10.5vw, 152px);
-    font-weight: 800;
-  }
-  .badge span {
-    font-size: clamp(17px, 2.4vw, 34px);
-    font-weight: 700;
-  }
-  /* What the tape comes out of. */
-  .slot {
-    position: absolute;
-    inset: auto 0 0;
-    height: 12px;
-    background: linear-gradient(#000, #3a3a3a 60%, #000);
-    box-shadow: 0 10px 14px #0006;
-  }
-  main {
-    position: relative;
-  }
-  .ticks {
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 100%;
-    --t: var(--ink);
-    background:
-      linear-gradient(var(--t), var(--t)) 0 0 / 0 0,
-      repeating-linear-gradient(var(--t) 0 2px, #0000 2px 20px) 0 0 / calc(var(--rule) * 0.28) 100% no-repeat,
-      repeating-linear-gradient(var(--t) 0 2px, #0000 2px 100px) 0 0 / calc(var(--rule) * 0.44) 100% no-repeat,
-      repeating-linear-gradient(var(--t) 0 3px, #0000 3px 200px) 0 0 / var(--rule) 100% no-repeat,
-      repeating-linear-gradient(var(--t) 0 2px, #0000 2px 20px) 100% 0 / 16px 100% no-repeat,
-      repeating-linear-gradient(var(--t) 0 2px, #0000 2px 100px) 100% 0 / 28px 100% no-repeat;
-  }
-  .numbers b {
-    position: absolute;
-    left: 0;
-    width: calc(var(--rule) - 6px);
-    transform: translateY(-100%);
-    text-align: right;
-    font-size: clamp(30px, 4.4vw, 58px);
-    font-weight: 700;
-    line-height: 1;
-  }
-  .numbers .hundred {
-    color: var(--red);
-    font-size: clamp(42px, 6.4vw, 88px);
-    font-weight: 800;
-  }
-  section {
-    position: absolute;
-    left: calc(var(--rule) + clamp(12px, 3vw, 44px));
-    right: clamp(32px, 5vw, 80px);
-  }
-  .event h2 {
-    font-size: clamp(30px, 3.4vw, 46px);
-    font-weight: 800;
-    line-height: 1;
-    padding-top: 6px;
-  }
-  .event h2 span,
-  .client h2 span {
-    font-weight: 500;
-  }
-  .event p {
-    max-width: 44ch;
-    margin-top: 6px;
-  }
-  .event::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: calc(clamp(12px, 3vw, 44px) * -1 - var(--rule));
-    width: calc(var(--rule) + clamp(12px, 3vw, 44px) + min(420px, 60vw));
-    height: 2px;
-    background: var(--ink);
-  }
-  .event:first-of-type h2 {
-    color: var(--red);
-  }
-  .now::before,
-  .red::before {
-    background: var(--red);
-    height: 4px;
-  }
-  .now h2,
-  .red h2 {
-    color: var(--red);
-  }
-  .now h2 {
-    font-size: clamp(52px, 8vw, 118px);
-    letter-spacing: -0.02em;
-  }
-  .key i {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: min(420px, 60vw);
-    background: var(--ink);
-  }
-  .loud h2 {
-    font-size: clamp(56px, 11vw, 176px);
-    font-weight: 800;
-    line-height: 0.88;
-    letter-spacing: -0.02em;
-    text-wrap: balance;
-  }
-  .loud p {
-    margin-top: 20px;
-    font-size: clamp(28px, 4vw, 56px);
-    line-height: 1.05;
-  }
-  output {
-    font-variant-numeric: tabular-nums;
-  }
-  .client {
-    display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 9fr);
-    gap: clamp(20px, 3vw, 48px);
-  }
-  .client h2 {
-    font-size: clamp(48px, 6vw, 92px);
-    font-weight: 800;
-    line-height: 0.9;
-  }
-  .client h2 span {
-    display: block;
-    font-size: 0.5em;
-    line-height: 1.1;
-  }
-  .client p {
-    margin: 16px 0 24px;
-  }
-  .client img {
-    width: 100%;
-    height: auto;
-    border-radius: 8px;
-    box-shadow: 0 24px 40px -12px #0007;
-  }
-  .pick {
-    display: flex;
-  }
-  .pick button {
-    padding: 8px 14px;
-    border: 2px solid var(--ink);
-    border-bottom: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-    font-size: 18px;
-    cursor: pointer;
-  }
-  .pick button + button {
-    border-left: 0;
-  }
-  .pick [aria-pressed="true"] {
-    background: var(--ink);
+  header nav span {
+    margin-right: auto;
     color: var(--tape);
   }
-  .command {
-    display: flex;
-    width: 100%;
-    align-items: stretch;
-    padding: 0;
-    border: 2px solid var(--ink);
-    background: var(--ink);
-    color: #fff;
-    text-align: left;
-    cursor: pointer;
+  h1 {
+    margin: 0 0 14px -0.04em;
+    font-size: clamp(76px, 15.4vw, 224px);
+    font-weight: 800;
+    line-height: 0.86;
+    letter-spacing: -0.02em;
   }
-  .command code {
-    flex: 1;
-    padding: 14px;
+  header p {
+    font-size: clamp(22px, 2.2vw, 30px);
+    line-height: 1.2;
+  }
+  .get {
+    display: grid;
+    gap: 12px;
+  }
+  .get-os {
+    display: flex;
+    gap: 20px;
+  }
+  .get-os button {
+    color: #aaa;
+  }
+  .get-os [aria-pressed="true"] {
+    color: #fff;
+    box-shadow: 0 3px var(--tape);
+  }
+  .get-one {
+    background: var(--tape);
+    color: var(--ink);
+  }
+  .get-one > b {
+    display: block;
+    padding: 6px 14px 0;
+    font-size: 26px;
+    line-height: 1.2;
+  }
+  .get-line code {
+    padding: 4px 14px 13px;
     font:
-      14px/1.45 ui-monospace,
+      600 14px/1.45 ui-monospace,
       Menlo,
       Consolas,
       monospace;
-    overflow-wrap: anywhere;
-    user-select: all;
   }
-  .command span {
-    display: grid;
-    place-items: center;
-    width: 84px;
+  .get .get-line button {
+    width: 96px;
+    margin-top: -38px;
+    background: var(--red);
+    color: #fff;
+    font-size: 24px;
+    font-weight: 700;
+  }
+  .tape {
+    position: relative;
+    height: 178px;
     background: var(--tape);
     color: var(--ink);
-    font: 700 20px "Barlow Condensed", sans-serif;
+    /* Pulled out as the page opens. */
+    animation: pull 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
-  .alpha {
-    border: 6px solid var(--ink);
-    border-image: repeating-linear-gradient(-45deg, var(--ink) 0 16px, #fff 16px 32px) 14;
-    border-width: 14px;
-    background: var(--tape);
-    padding: clamp(20px, 3vw, 44px);
-    max-width: 820px;
+  @keyframes pull {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
   }
-  .alpha h2 {
-    font-size: clamp(64px, 10vw, 150px);
+  .ticks {
+    --ms: calc(100% / 21);
+    position: absolute;
+    inset: 0;
+    background:
+      repeating-linear-gradient(90deg, #0000 0 calc(var(--ms) - 3px), var(--ink) calc(var(--ms) - 3px) var(--ms)) 0 0 / 100% 40px no-repeat,
+      repeating-linear-gradient(90deg, #0000 0 calc(var(--ms) / 2 - 2px), var(--ink) calc(var(--ms) / 2 - 2px) calc(var(--ms) / 2)) 0 0 / 100% 22px no-repeat;
+  }
+  .ticks b {
+    position: absolute;
+    top: 44px;
+    transform: translateX(-60%);
+    font-size: clamp(15px, 1.8vw, 26px);
+    font-weight: 700;
+    line-height: 1;
+  }
+  .ticks .ten {
+    color: var(--red);
+    font-size: clamp(30px, 4vw, 58px);
     font-weight: 800;
-    line-height: 0.85;
   }
-  .alpha p {
-    margin-top: 18px;
-    max-width: 48ch;
-    font-size: 24px;
+  /* Each hangs from its own time. */
+  .tape p {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    align-items: end;
+    padding: 0 0 10px 12px;
+    border-left: 4px solid var(--ink);
+    font-size: clamp(20px, 2.1vw, 30px);
+    line-height: 1;
+    white-space: nowrap;
   }
-  footer {
-    background: var(--ink);
-    color: #fff;
-    padding: clamp(40px, 8vw, 110px) clamp(16px, 4vw, 56px) calc(60px + var(--bar));
+  .tape p:first-of-type {
+    border: 0;
+    padding-left: var(--edge);
   }
-  footer h2 {
-    font-size: clamp(76px, 15vw, 230px);
+  .tape p b {
+    display: block;
+    font-size: 1.3em;
     font-weight: 800;
-    line-height: 0.85;
+  }
+  .tape .now {
+    border-color: var(--red);
+    border-width: 6px;
+    color: var(--red);
+  }
+  .tape .now b {
+    font-size: 1.7em;
     letter-spacing: -0.02em;
   }
+  .now a {
+    text-decoration: none;
+  }
+  footer {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 24px clamp(20px, 4vw, 60px);
+    align-items: center;
+    padding: clamp(32px, 5vw, 72px) var(--edge) calc(40px + var(--bar));
+  }
+  footer h2 {
+    font-size: clamp(44px, 6vw, 88px);
+    font-weight: 800;
+    line-height: 0.92;
+  }
   footer p {
-    margin-top: 20px;
-    font-size: clamp(26px, 3vw, 40px);
+    margin-top: 16px;
+    max-width: 40ch;
   }
-  footer .small {
-    max-width: 80ch;
-    font-size: 19px;
-  }
-  .clock {
-    position: fixed;
-    z-index: 3;
-    right: 12px;
-    top: 50%;
-    padding: 4px 12px 6px;
-    background: var(--ink);
-    color: var(--tape);
-    font-size: 20px;
-    font-variant-numeric: tabular-nums;
-  }
-  .clock.off {
-    visibility: hidden;
-  }
-  .clock b {
-    font-size: 34px;
-  }
-  .clock::before {
-    content: "";
-    position: absolute;
-    right: 100%;
-    top: 50%;
-    border: 9px solid transparent;
-    border-right-color: var(--ink);
-    transform: translateY(-50%);
+  footer img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 8px;
   }
   @media (max-width: 860px) {
-    body {
-      font-size: 19px;
-    }
-    .client {
+    header,
+    footer {
       grid-template-columns: minmax(0, 1fr);
     }
-    .badge {
+    header {
+      gap: 16px;
+      padding-bottom: 20px;
+    }
+    .tape {
+      height: 158px;
+    }
+    .ticks b:not(:nth-child(5n)) {
       display: none;
     }
-    .clock {
-      top: 8px;
-      right: 8px;
-      font-size: 16px;
+    .tape .now {
+      padding: 0 10px 10px 0;
+      border-style: solid;
+      border-width: 0 6px 0 0;
+      text-align: right;
+      translate: -100%;
     }
-    .clock b {
-      font-size: 24px;
-    }
-    .command {
-      flex-direction: column;
-    }
-    .command span {
-      width: 100%;
-      padding: 8px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tape {
+      animation: none;
     }
   }
 </style>

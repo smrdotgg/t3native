@@ -1,0 +1,35 @@
+---
+// The commands that install it, one click each. Every design has this on its first screen.
+import { INSTALL } from "./facts"
+
+interface Props {
+  /** Only one of the two. */
+  only?: "tui" | "gui"
+  /** For a copy that is only there to be seen: the keyboard passes over it. */
+  quiet?: boolean
+}
+const { only, quiet = false } = Astro.props
+const clients = ([{ id: "tui", name: "Terminal" }, { id: "gui", name: "Desktop" }] as const).filter(({ id }) => only === undefined || id === only)
+const systems = ["unix", "windows"] as const
+const tab = quiet ? -1 : undefined
+---
+
+<div class="get">
+  <div class="get-os" role="group" aria-label="Your system">
+    <button type="button" data-os-pick="unix" tabindex={tab}>Mac / Linux</button>
+    <button type="button" data-os-pick="windows" tabindex={tab}>Windows</button>
+  </div>
+  {
+    clients.map(({ id, name }) => (
+      <div class="get-one">
+        <b>{name}</b>
+        {systems.map((system) => (
+          <div class="get-line" data-for={system} data-copy={INSTALL[id][system]}>
+            <code>{INSTALL[id][system]}</code>
+            <button type="button" tabindex={tab} aria-live="polite" data-label>Copy</button>
+          </div>
+        ))}
+      </div>
+    ))
+  }
+</div>

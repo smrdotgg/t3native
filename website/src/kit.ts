@@ -1,4 +1,4 @@
-/** Copy buttons, and the choice between the commands for Windows and those for the rest. */
+/** What every design does: the system's own commands, copying them, and the video. */
 const root = document.documentElement
 
 function choose(system: string) {
@@ -13,16 +13,37 @@ document.addEventListener("click", async (event) => {
   const target = event.target as Element
   const pick = target.closest<HTMLElement>("[data-os-pick]")
   if (pick) choose(pick.dataset["osPick"] ?? "unix")
-  const copy = target.closest<HTMLElement>("[data-copy]")
-  if (!copy) return
-  const label = copy.querySelector<HTMLElement>("[data-label]") ?? copy
-  const before = (copy.dataset["before"] ??= label.textContent ?? "")
+  // All of the line copies, and not only its button.
+  const line = target.closest<HTMLElement>("[data-copy]")
+  const label = line?.querySelector<HTMLElement>("[data-label]")
+  if (!line || !label) return
   let said = "Copied"
   try {
-    await navigator.clipboard.writeText(copy.dataset["copy"] ?? "")
+    await navigator.clipboard.writeText(line.dataset["copy"] ?? "")
   } catch {
-    said = "Select it"
+    // Some blockers stop this, as scams copy commands too. A click has selected all of it by then.
+    said = "Press ctrl+c"
   }
   label.textContent = said
-  setTimeout(() => (label.textContent = before), 1500)
+  setTimeout(() => (label.textContent = "Copy"), 1500)
 })
+
+// Safari plays a video only from a server that sends parts of a file, and Cloudflare's static files
+// come whole. So the page gets the file itself, once it is near, and plays it from memory.
+const near = new IntersectionObserver(
+  async (entries) => {
+    for (const { isIntersecting, target } of entries) {
+      if (!isIntersecting) continue
+      near.unobserve(target)
+      const video = target as HTMLVideoElement
+      const plays = video.canPlayType('video/mp4; codecs="av01.0.12M.08"') === "probably"
+      const file = await fetch((plays ? video.dataset["av1"] : video.dataset["h264"]) ?? "")
+      if (!file.ok) continue
+      video.src = URL.createObjectURL(await file.blob())
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) video.controls = true
+      else video.play().catch(() => (video.controls = true))
+    }
+  },
+  { rootMargin: "300px" },
+)
+for (const video of document.querySelectorAll(".demo")) near.observe(video)

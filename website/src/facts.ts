@@ -14,6 +14,9 @@ export const T3CODE = "https://github.com/pingdotgg/t3code"
 export const TWITTER = "https://x.com/smrdotgg"
 export const BLOOD = "https://blood-lang.org"
 
+/** What it is, in the one sentence that every design has at its top. */
+export const WHAT = `Run your <a href="${T3CODE}">T3 Code</a> agents from a fast native app, in the terminal or on the desktop.`
+
 // A branch's own address, so that what it says to run can be tried before it is out.
 const at = `https://${host}`
 export const INSTALL = {
@@ -24,8 +27,5 @@ export const INSTALL = {
 /** In ms, from scripts/speed.py. */
 export const FRAME = speed.frame.median
 export const READY = speed.ready.median
-export const KEY = speed.key.median
-export const MEMORY = speed.memoryMB
 export const ms = (value: number) => value.toFixed(1)
-export const MEASURED = `t3tui ${speed.version} on Linux, on a ${/Xeon/.test(speed.processor) ? "2.9 GHz Xeon" : speed.processor}, with the server on the same machine. Median of ${speed.ready.runs} starts.`
 export const MEASURED_BY = `${REPO}/blob/main/scripts/speed.py`

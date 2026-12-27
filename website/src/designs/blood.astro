@@ -3,25 +3,21 @@
 import "@fontsource/bangers"
 import "@fontsource/comic-neue/700.css"
 import "@fontsource/creepster"
-import aside from "../../../docs/aside.svg?url"
 import desk from "../../../docs/desk.png?url"
 import Base from "../Base.astro"
-import { BLOOD, FRAME, INSTALL, KEY, MEASURED, MEASURED_BY, MEMORY, ms, READY, REPO, T3CODE, TWITTER, VERSION } from "../facts"
-import { burst, drip, rays, teeth } from "../ink"
+import Demo from "../Demo.astro"
+import { BLOOD, MEASURED_BY, ms, READY, REPO, TWITTER, VERSION, WHAT } from "../facts"
+import { drip, rays, teeth } from "../ink"
+import Install from "../Install.astro"
 
 /** What runs down from the letters: where, how far, how wide. */
 const DRIPS = [[78, 50, 13], [128, 96, 17], [184, 40, 11], [290, 74, 15], [352, 34, 11], [448, 44, 12], [492, 112, 18], [648, 46, 13], [694, 88, 16], [812, 38, 12], [866, 72, 15]]
-const coupons = [
-  { name: "t3tui", for: "for your terminal", ref: "tui", install: INSTALL.tui, text: "Threads! Diffs! Terminals! Approvals! All in characters!" },
-  { name: "T3 Desk", for: "for your desktop", ref: "gui", install: INSTALL.gui, text: "A window of its own! Drawn on your graphics card!" },
-]
 ---
 
 <Base design="blood" color="#e3001f">
   <svg width="0" height="0" class="defs" aria-hidden="true">
     <defs>
       <pattern id="dots" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="4.5" cy="4.5" r="2.5" /></pattern>
-      <pattern id="fine" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="3.5" cy="3.5" r="1.4" /></pattern>
 
       <g id="monster" stroke="#111" stroke-width="9" stroke-linejoin="round" stroke-linecap="round">
         <path d="M70 380C-60 400-110 300-60 230C-40 200-10 215-20 245C-45 300-10 320 80 300Z" fill="#6a2c91" />
@@ -64,41 +60,33 @@ const coupons = [
   </svg>
 
   <main>
+    <header>
+      <h1>t3native</h1>
+      <p set:html={WHAT} />
+      <nav><a href={REPO}>GitHub</a><a href={TWITTER}>Twitter</a></nav>
+    </header>
     <section class="cover">
-      <div class="title">
-        <h1>t3native</h1>
-        <p>Native clients for your <a href={T3CODE}>T3 Code</a> server. One for the terminal, one for the desktop, and no browser in either!</p>
-      </div>
-      <div class="art">
-      <svg viewBox="0 0 1000 900" role="img" aria-label="The cover: a huge browser with teeth and tabs for horns reaches for two small heroes with capes, a terminal and a window.">
+      <svg viewBox="0 0 1000 900" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Written in Blood. A huge browser with teeth, and tabs for horns, reaches for two small heroes with capes: a terminal and a window.">
         <rect width="1000" height="1080" fill="#ffd900" />
         <g transform="translate(500 520)"><path d={rays(26)} fill="#ff9d00" /></g>
         <rect width="1000" height="1080" fill="url(#dots)" fill-opacity=".1" />
         <use href="#monster" x="0" y="0" transform="translate(218 352) scale(.94)" />
         <path transform="translate(0 -180)" d="M0 1080V950C90 900 160 980 260 960C360 940 420 1000 520 976C620 950 700 1010 800 970C880 940 940 980 1000 950V1080Z" fill="#3f8f1f" stroke="#111" stroke-width="9" />
         <use href="#tui" transform="translate(100 590) scale(1.02)" /><use href="#gui" transform="translate(700 588) scale(.98)" />
+        <g transform="translate(30 14) scale(.94)" class="gore">
+          <text x="500" y="120" text-anchor="middle" font-size="150" textLength="620" lengthAdjust="spacingAndGlyphs">Written in</text>
+          <g transform="translate(0 280)">{DRIPS.map((one) => <path d={drip(one)} />)}</g>
+          <text x="500" y="308" text-anchor="middle" font-size="262" textLength="850" lengthAdjust="spacingAndGlyphs">Blood</text>
+        </g>
       </svg>
-      <div class="masthead">
-        <p class="price"><b>Free</b><span>MIT license</span><span>No. {VERSION}</span></p>
-        <svg class="logo" viewBox="0 0 1000 420" role="img" aria-label="Written in Blood">
-          <g class="gore"><text x="500" y="120" text-anchor="middle" font-size="150" textLength="620" lengthAdjust="spacingAndGlyphs">Written in</text></g>
-          <g class="gore"><g transform="translate(0 280)">{DRIPS.map((one) => <path d={drip(one)} />)}</g><text x="500" y="308" text-anchor="middle" font-size="262" textLength="930" lengthAdjust="spacingAndGlyphs">Blood</text></g>
-        </svg>
-      </div>
-      <p class="flash">Alpha issue! It may bite!</p>
+      <div class="coupons">
+        <h2>Clip and paste!</h2>
+        <Install />
+        <p>Free! Alpha {VERSION}! It may bite!</p>
       </div>
     </section>
 
     <section class="page">
-      <div class="panel w7 night">
-        <p class="caption">Midnight. One more agent. One more tab. And in the dark, something feeds…</p>
-        <svg viewBox="0 0 900 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <rect width="900" height="560" fill="#12256b" /><rect width="900" height="560" fill="url(#dots)" fill-opacity=".28" />
-          <circle cx="720" cy="120" r="78" fill="#fff6b8" stroke="#111" stroke-width="8" /><path d="M690 90a78 78 0 0 0 20 100" fill="none" stroke="#d8c878" stroke-width="8" />
-          <use href="#monster" transform="translate(120 110) scale(.92) rotate(-3)" />
-        </svg>
-        <p class="balloon b1">More memory! <big>More!!</big></p>
-      </div>
       <div class="panel w5 key">
         <p class="caption">Then somebody presses a key.</p>
         <svg viewBox="0 0 600 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -113,26 +101,14 @@ const coupons = [
         <b class="noise n1">Klak!</b>
       </div>
 
-      <div class="panel w5 zap">
-        <p class="caption">{ms(FRAME)} milliseconds later: the first frame!</p>
-        <svg viewBox="0 0 600 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <rect width="600" height="560" fill="#00a0dc" /><rect width="600" height="560" fill="url(#dots)" fill="#111" fill-opacity=".16" />
-          <path transform="translate(300 310) rotate(9)" d={burst(15, 330, 190)} fill="#ffd900" stroke="#111" stroke-width="10" stroke-linejoin="round" />
-          <path transform="translate(300 310) rotate(-6)" d={burst(13, 225, 140)} fill="#fff" stroke="#111" stroke-width="8" stroke-linejoin="round" />
-          <use href="#tui" transform="translate(196 196) scale(1.25) rotate(-8 90 120)" />
-        </svg>
-        <b class="noise n2">Zap!</b>
-      </div>
       <div class="panel w7 shot">
-        <p class="caption">{ms(READY)} milliseconds: every thread on the screen!</p>
-        <img src={aside} alt="t3tui: threads at the left, a conversation, and a panel with tasks, agents and terminals" loading="lazy" />
+        <p class="caption">{ms(READY)} <a href={MEASURED_BY}>milliseconds</a> later…</p>
+        <Demo />
         <p class="balloon b2">Gasp! My threads! <big>Already?!</big></p>
-        <p class="caption low">And {ms(KEY)} ms from a key to the screen, in {MEMORY} MB of memory.</p>
       </div>
 
       <div class="panel w12 desk">
-        <p class="caption">Meanwhile, on the desktop, a second hero needs no browser either!</p>
-        <img src={desk} alt="T3 Desk: threads at the left, a conversation, and its changes at the right" loading="lazy" />
+        <img src={desk} width="1420" height="880" alt="T3 Desk: threads at the left, a conversation, and its changes at the right" loading="lazy" />
         <svg viewBox="-60 0 360 260" aria-hidden="true"><use href="#gui" /></svg>
         <p class="balloon b3">I draw my <big>own</big> windows!</p>
       </div>
@@ -146,60 +122,10 @@ const coupons = [
         <p class="balloon b4">No tabs? No engine?! What <big>are</big> you?!</p>
         <p class="balloon b5"><big>Native.</big></p>
       </div>
-
-      <div class="panel w6 grave">
-        <p class="caption">You quit the client. You close the laptop. But on the server…</p>
-        <svg viewBox="0 0 760 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <rect width="760" height="600" fill="#4b1d6e" /><rect width="760" height="600" fill="url(#dots)" fill-opacity=".25" />
-          <circle cx="600" cy="190" r="86" fill="#ffd900" stroke="#111" stroke-width="8" />
-          <g stroke="#111" stroke-width="10" stroke-linejoin="round" stroke-linecap="round">
-            <path d="M0 470C200 420 560 420 760 480V600H0Z" fill="#3f8f1f" />
-            <path d="M110 480V260A110 110 0 0 1 330 260V480Z" fill="#c9c9c9" /><path d="M290 176A110 110 0 0 1 330 260V480H296Z" fill="#8d8d8d" stroke="none" /><path d="M110 480V260A110 110 0 0 1 330 260V480Z" fill="none" />
-            <g transform="translate(26 74)"><path d="M440 500C450 420 436 380 420 330C414 308 440 300 448 322L462 366L458 280C458 258 486 258 488 280L494 356L510 276C514 256 540 262 538 282L530 364L556 310C566 292 588 304 580 324C560 380 540 420 546 500Z" fill="#7ccf2c" />
-            <path d="M400 512C430 480 560 480 596 512" fill="#2b6614" /></g>
-          </g>
-          <text x="220" y="290" text-anchor="middle" font-family="Bangers, sans-serif" font-size="46" fill="#111">Client</text>
-          <text x="220" y="336" text-anchor="middle" font-family="Comic Neue, sans-serif" font-weight="700" font-size="28" fill="#111">Quit 23:59</text>
-        </svg>
-        <p class="balloon b6">The agent is <big>still working!</big></p>
-      </div>
-      <div class="panel w6 alpha">
-        <svg viewBox="0 0 760 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <rect width="760" height="600" fill="#111" />
-          <path d="M120 0L250 190L190 200L330 400L240 396L400 600" fill="none" stroke="#fff" stroke-width="30" stroke-linejoin="round" /><path d="M690 0L600 150L650 160L540 330L610 336L500 520" fill="none" stroke="#00a0dc" stroke-width="18" stroke-linejoin="round" />
-        </svg>
-        <h2>It's alive!<br />It's alpha!</h2>
-        <p class="caption low">Both clients are under heavy development. They break! They change overnight! t3tui updates itself. For T3 Desk, send the coupon again. <a href={`${REPO}/issues`}>Report a horror</a></p>
-      </div>
-    </section>
-
-    <section class="page ads">
-      <h2>Send no money! Clip and paste!</h2>
-      {coupons.map((coupon) => (
-        <div class="coupon">
-          <svg viewBox="-80 0 390 260" aria-hidden="true"><use href={`#${coupon.ref}`} /></svg>
-          <div>
-            <h3>{coupon.name} <span>{coupon.for}</span></h3>
-            <p>{coupon.text}</p>
-          </div>
-          <div class="pick">
-            <button type="button" data-os-pick="unix">Mac / Linux</button>
-            <button type="button" data-os-pick="windows">Windows</button>
-          </div>
-          {(["unix", "windows"] as const).map((system) => (
-            <div class="command" data-for={system}>
-              <code>{coupon.install[system]}</code>
-              <button type="button" data-copy={coupon.install[system]}>Copy</button>
-            </div>
-          ))}
-        </div>
-      ))}
-      <div class="ad"><h3>Reach servers from beyond!</h3><p><code>t3tui ssh you@server</code> finds T3 Code there, pairs, and keeps the tunnel open. Amaze your colleagues!</p></div>
-      <div class="ad"><h3>What is this Blood?</h3><p><a href={BLOOD}>A real language</a> that compiles to a native program. Runs on macOS, Linux and Windows. Nothing to install first!</p></div>
     </section>
 
     <footer>
-      <p>t3native No. {VERSION}. Published on <a href={REPO}>GitHub</a> and <a href={TWITTER}>Twitter</a>. An independent project, not made by the T3 Code team. MIT license. {MEASURED} <a href={MEASURED_BY}>Measure it yourself, if you dare.</a></p>
+      <p>Yes, <a href={BLOOD}>Blood</a> is a real language. Something broke? <a href={`${REPO}/issues`}>Report a horror.</a></p>
     </footer>
   </main>
 </Base>
@@ -235,29 +161,38 @@ const coupons = [
     margin: 0 auto;
     padding: var(--gap) var(--gap) calc(24px + var(--bar));
   }
-  .cover {
-    position: relative;
+  header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 4px clamp(16px, 3vw, 40px);
+    align-items: center;
+    padding: 6px clamp(14px, 2vw, 26px);
     border: 6px solid var(--ink);
-    overflow: hidden;
-    background: #ffd900;
+    border-bottom: 0;
+    background: #fff;
   }
-  .art > svg {
+  h1 {
+    font: clamp(60px, 7.6vw, 104px) / 1 Bangers, sans-serif;
+  }
+  header p {
+    font-size: clamp(18px, 2vw, 25px);
+    line-height: 1.2;
+  }
+  nav {
+    display: grid;
+    gap: 6px;
+  }
+  .cover {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    border: 6px solid var(--ink);
+  }
+  .cover > svg {
     display: block;
     width: 100%;
-  }
-  .art {
-    position: relative;
-  }
-  .masthead {
-    position: absolute;
-    inset: 0 0 auto;
-    padding: 2% 3%;
-  }
-  .logo {
-    display: block;
-    width: 92%;
-    margin-left: auto;
-    overflow: visible;
+    height: 100%;
+    min-height: min(560px, calc(100vh - 130px - var(--bar)));
+    max-height: 640px;
   }
   .gore {
     fill: #e3001f;
@@ -267,49 +202,69 @@ const coupons = [
     paint-order: stroke;
     font-family: Creepster, Bangers, sans-serif;
   }
-  .price {
-    position: absolute;
-    left: 2.2%;
-    top: 3.5%;
-    display: grid;
-    padding: 0.4em 0.7em;
+  .coupons {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 12px;
+    padding: clamp(12px, 2vw, 28px);
+    border-left: 6px solid var(--ink);
+    background: #fffbe0;
+    text-align: center;
+  }
+  .coupons h2 {
+    font: clamp(38px, 5.4vw, 74px) / 1 Bangers, sans-serif;
+  }
+  .get {
+    text-align: left;
+  }
+  .get-os {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .get .get-os button {
+    padding: 4px 14px;
     border: 4px solid var(--ink);
     background: #fff;
-    font-size: clamp(11px, 1.5vw, 18px);
-    text-align: center;
+    font: 19px Bangers, sans-serif;
   }
-  .price b {
-    font: 2.4em/1 Bangers, sans-serif;
+  .get .get-os [aria-pressed="true"] {
+    background: var(--ink);
+    color: #ffd900;
   }
-  .flash {
-    position: absolute;
-    right: 3%;
-    top: 45%;
-    display: grid;
-    place-items: center;
-    width: clamp(92px, 19vw, 230px);
-    aspect-ratio: 1;
-    padding: 1.2em;
-    background: #00a0dc;
-    clip-path: polygon(50% 0, 61% 12%, 75% 5%, 79% 20%, 95% 22%, 90% 37%, 100% 50%, 90% 62%, 96% 78%, 80% 80%, 75% 95%, 61% 88%, 50% 100%, 39% 88%, 25% 95%, 20% 80%, 5% 78%, 10% 62%, 0 50%, 10% 37%, 5% 22%, 21% 20%, 25% 5%, 39% 12%);
-    color: #fff;
-    font: clamp(15px, 2.7vw, 34px) / 1 Bangers, sans-serif;
-    text-align: center;
-    rotate: 8deg;
-  }
-  .title {
-    border-bottom: 6px solid var(--ink);
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 4px clamp(16px, 3vw, 40px);
-    align-items: center;
-    padding: 10px clamp(14px, 3vw, 34px);
+  .get-one {
+    border: 4px dashed var(--ink);
     background: #fff;
-    font-size: clamp(18px, 2.2vw, 27px);
-    line-height: 1.2;
   }
-  h1 {
-    font: clamp(60px, 11vw, 140px) / 1 Bangers, sans-serif;
+  .get-one + .get-one {
+    margin-top: 12px;
+  }
+  .get-one > b {
+    display: block;
+    padding: 8px 14px 0;
+    font: 32px/1 Bangers, sans-serif;
+    color: #e3001f;
+  }
+  .get-line code {
+    padding: 4px 14px 12px;
+    font:
+      600 14px/1.45 ui-monospace,
+      Menlo,
+      Consolas,
+      monospace;
+  }
+  .get .get-line button {
+    width: 100px;
+    margin-top: -40px;
+    border-left: 4px dashed var(--ink);
+    background: #ffd900;
+    font: 24px Bangers, sans-serif;
+  }
+  .get .get-line:hover button {
+    background: #e3001f;
+    color: #fff;
   }
   .page {
     display: grid;
@@ -331,9 +286,6 @@ const coupons = [
   .w5 {
     grid-column: span 5;
   }
-  .w6 {
-    grid-column: span 6;
-  }
   .w7 {
     grid-column: span 7;
   }
@@ -354,12 +306,6 @@ const coupons = [
     background: #ffd900;
     font-size: clamp(18px, 1.8vw, 23px);
     line-height: 1.2;
-  }
-  .caption.low {
-    left: auto;
-    top: auto;
-    right: -5px;
-    bottom: -5px;
   }
   .balloon {
     position: absolute;
@@ -396,15 +342,6 @@ const coupons = [
     font: 1.75em/1 Bangers, sans-serif;
     color: #e3001f;
   }
-  .b1 {
-    right: 4%;
-    bottom: 12%;
-    --at: 12%;
-  }
-  .b1::before,
-  .b1::after {
-    display: none;
-  }
   .noise {
     position: absolute;
     font: clamp(80px, 11vw, 150px) / 1 Bangers, sans-serif;
@@ -417,17 +354,11 @@ const coupons = [
     left: 7%;
     top: 22%;
   }
-  .n2 {
-    right: 7%;
-    bottom: 5%;
-    color: #e3001f;
-  }
-  .shot img {
+  .shot .demo {
     position: absolute;
     left: 5%;
-    top: 90px;
-    width: 104%;
-    max-width: none;
+    top: 84px;
+    width: 116%;
     rotate: -2deg;
     border: 5px solid var(--ink);
     border-radius: 12px;
@@ -442,12 +373,13 @@ const coupons = [
   }
   .desk {
     min-height: 0;
-    padding: 84px 4% 0;
+    padding: 34px 4% 0;
     background: #ffd900;
   }
   .desk img {
     display: block;
     width: 78%;
+    height: auto;
     margin-left: auto;
     border: 5px solid var(--ink);
     border-bottom: 0;
@@ -485,146 +417,55 @@ const coupons = [
     font-size: 2.6em;
     color: var(--ink);
   }
-  .b6 {
-    right: 4%;
-    top: 19%;
-    --at: 40%;
-  }
-  .alpha h2 {
-    position: absolute;
-    inset: 9% 0 auto;
-    font: clamp(62px, 8.6vw, 118px) / 0.95 Creepster, Bangers, sans-serif;
-    color: #7ccf2c;
-    text-align: center;
-    -webkit-text-stroke: 14px var(--ink);
-    paint-order: stroke fill;
-    rotate: -4deg;
-  }
-  .alpha .caption {
-    max-width: none;
-    left: -5px;
-  }
-  .ads {
-    background: #fffbe0;
-  }
-  .ads > h2 {
-    grid-column: 1 / -1;
-    font: clamp(38px, 6.6vw, 86px) / 1 Bangers, sans-serif;
-    text-align: center;
-  }
-  .coupon,
-  .ad {
-    grid-column: span 6;
-    padding: 18px;
-    border: 4px dashed var(--ink);
-  }
-  .coupon {
-    display: grid;
-    grid-template-columns: 34% minmax(0, 1fr);
-    gap: 0 14px;
-    align-items: center;
-    background: #fff;
-  }
-  .coupon > :nth-child(n + 3) {
-    grid-column: 1 / -1;
-  }
-  h3 {
-    font: clamp(34px, 4vw, 52px) / 1 Bangers, sans-serif;
-    color: #e3001f;
-  }
-  h3 span {
-    display: block;
-    color: var(--ink);
-    font-size: 0.6em;
-  }
-  .coupon p,
-  .ad p {
-    margin-top: 8px;
-  }
-  .ad {
-    border-style: solid;
-    border-width: 5px;
-  }
-  .ad h3 {
-    color: var(--ink);
-    font-size: clamp(28px, 3vw, 40px);
-  }
-  .pick {
-    display: flex;
-    margin-top: 14px;
-  }
-  .pick button,
-  .command button {
-    padding: 9px 16px;
-    border: 4px solid var(--ink);
-    background: #fff;
-    color: var(--ink);
-    font: 20px Bangers, sans-serif;
-    cursor: pointer;
-  }
-  .pick button {
-    border-bottom: 0;
-  }
-  .pick button + button {
-    border-left: 0;
-  }
-  .pick [aria-pressed="true"] {
-    background: var(--ink);
-    color: #ffd900;
-  }
-  .command {
-    display: flex;
-    border: 4px solid var(--ink);
-    background: var(--ink);
-    color: #fff;
-  }
-  code {
-    font:
-      600 0.84em/1.5 ui-monospace,
-      Menlo,
-      Consolas,
-      monospace;
-    overflow-wrap: anywhere;
-  }
-  .command code {
-    flex: 1;
-    padding: 12px;
-    user-select: all;
-  }
-  .command button {
-    border: 0;
-    width: 104px;
-    background: #ffd900;
-  }
-  .command button:hover {
-    background: #e3001f;
-    color: #fff;
-  }
   footer {
     padding: 20px 4px;
     color: #fff;
     font-size: 16px;
   }
+  @media (max-width: 1100px) {
+    /* As high as it needs to be for all of it to show. */
+    .cover > svg {
+      height: auto;
+      min-height: 100%;
+    }
+  }
   @media (max-width: 860px) {
+    header {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0 16px;
+      padding: 4px 14px 10px;
+    }
+    header p {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+    nav {
+      font-size: 16px;
+    }
+    .cover {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .cover > svg {
+      order: 1;
+      height: auto;
+      min-height: 0;
+    }
+    .coupons {
+      border-left: 0;
+      border-bottom: 6px solid var(--ink);
+    }
     .w5,
-    .w6,
-    .w7,
-    .coupon,
-    .ad {
+    .w7 {
       grid-column: 1 / -1;
     }
     .panel {
-      min-height: 380px;
+      min-height: 360px;
     }
-    .title {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .shot img {
-      width: 190%;
+    .shot .demo {
+      width: 210%;
     }
     .desk {
-      padding: 170px 0 0;
-      min-height: 420px;
+      padding: 120px 0 0;
     }
     .desk img {
       width: 130%;
@@ -635,7 +476,7 @@ const coupons = [
       width: 44%;
     }
     .b3 {
-      top: 76px;
+      top: 14px;
       left: auto;
       right: 4%;
     }
@@ -651,15 +492,6 @@ const coupons = [
     .what {
       min-height: 440px;
       background: #7ccf2c;
-    }
-    .price {
-      display: none;
-    }
-    .command {
-      flex-direction: column;
-    }
-    .command button {
-      width: 100%;
     }
     .b4 {
       left: 4%;

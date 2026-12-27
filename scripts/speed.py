@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Times a t3tui in a real pseudo-terminal, against the stand-in server of scripts/demo.mjs:
-  python3 scripts/speed.py <t3tui> [<result.json>]
-The website's numbers are from here. The server is on the same computer, so none of this is a network's."""
+  python3 scripts/speed.py <t3tui>
+The numbers in the README are from here. The server is on the same computer, so none of this is a network's."""
 import fcntl, json, os, platform, pty, re, select, signal, statistics, struct, subprocess, sys, tempfile, termios, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -116,6 +116,3 @@ result = {
     "memoryMB": round(memory, 1), "idleMsPer10s": round(idle, 1), "programMB": round(os.path.getsize(program) / 1e6, 1),
 }
 print(json.dumps(result, indent=2))
-if len(sys.argv) > 2:
-    with open(sys.argv[2], "w") as file:
-        file.write(json.dumps(result, indent=2) + "\n")

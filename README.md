@@ -293,9 +293,11 @@ T3DESK_FONTS=desktop/fonts dist/t3desk '<link>'    # in another one
 
 All of its places and sizes are worked out before a frame is drawn, in the files that begin with `gui`, and the `_view` files only draw them. So its tests can press, drag and type in the whole app without a window.
 
-`python3 scripts/speed.py dist/t3tui` times a t3tui on Linux: how long it takes to start, and to show a key. The website's numbers are in [website/src/speed.json](website/src/speed.json), which it writes when given that as a second argument. Measure a release and not a `--dev` build.
+`python3 scripts/speed.py dist/t3tui` times a t3tui on Linux: how long it takes to start, and to show a key. Measure a release and not a `--dev` build.
 
-**The website** is in [website](website). A push to `main` puts it on [t3native.smr.gg](https://t3native.smr.gg), and a push to any other branch on `<alias>-t3native.smr.gg`, until the branch is deleted. The alias is the branch's name in lower case, with a hyphen for everything that is not a letter or a digit: `feature/New_Thing` is on `feature-new-thing-t3native.smr.gg`. [branch.mjs](website/scripts/branch.mjs) works it out. There are five designs to choose from. A branch shows them all, and the site itself only the one that [designs.mjs](website/designs.mjs) names.
+**The website** is in [website](website). A push to `main` puts it on [t3native.smr.gg](https://t3native.smr.gg), and a push to any other branch on `<alias>-t3native.smr.gg`, until the branch is deleted. The alias is the branch's name in lower case, with a hyphen for everything that is not a letter or a digit: `feature/New_Thing` is on `feature-new-thing-t3native.smr.gg`. [branch.mjs](website/scripts/branch.mjs) works it out.
+
+It has a side for t3tui and one for T3 Desk, at `/gui`, and their videos show the same work at the same time. `node website/video/desk.mjs <t3desk>` records the one of T3 Desk: the app itself, on a screen that is not there.
 
 ```sh
 cd website && npm ci && npm run dev

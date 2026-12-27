@@ -80,12 +80,10 @@ layer Bell.Loop(w: terminal.Waker): bell.Bell needs { terminal.TermWakeSys } {
 }
 
 /// Does what only the terminal app has done beside its loop.
-priv fn do_own(shop: worker.Shop, program: str) needs { std.sys.Env, std.sys.Fs, std.sys.Process, bell.Bell } {
+priv fn do_own(shop: worker.Shop) needs { std.sys.Env, std.sys.Fs, std.sys.Process, bell.Bell } {
     while shop.next_own() is .Some(job) {
         let reply = if job.name == "tmux" {
             act.Reply { text: if mouse.tmux_keeps() { "keeps" } else { "" } }
-        } else if job.name == "window" && shortcut.open_window(program) {
-            act.Reply {}
         } else {
             act.failure("That did not work.")
         }
@@ -105,7 +103,6 @@ priv fn new_app(s: Start, program: str) -> app.App needs { std.sys.Env, std.sys.
     let a = app.App.new(s.config.clone(), now, seed())
     a.mouse = s.mouse
     a.installed = disk.is_installed(program)
-    a.has_window = a.installed && disk.os() == .Windows
     a.client.home = disk.home()
     a.client.updating = a.installed
     a.client.keep_zone(now)
@@ -398,7 +395,7 @@ priv fn Stage.perform(mut s: Stage, desk: net.Desk, shop: worker.Shop, bell: ter
         scope {
             let server = fork { connect(desk, shop) }
             let work = fork { shop.run() }
-            let own = fork { do_own(shop, program) }
+            let own = fork { do_own(shop) }
             s.run(desk, shop)
             let end = std.mem.replace(mut s.end, .None) ?? .Quit
             // Before all that can take a moment.

@@ -78,7 +78,7 @@ function Click-Sidebar($process, [string]$name) {
   [Mouse]::mouse_event(4, 0, 0, 0, 0)
 }
 function Close-All {
-  Get-Process t3tui, alacritty, t3tui-window -ErrorAction SilentlyContinue | Stop-Process -Force
+  Get-Process t3tui, alacritty -ErrorAction SilentlyContinue | Stop-Process -Force
   Start-Sleep 2
 }
 
@@ -91,7 +91,6 @@ $alacritty = "$folder\alacritty.exe"
 curl.exe -fsSL --retry 3 -o $alacritty https://github.com/alacritty/alacritty/releases/download/v0.17.0/Alacritty-v0.17.0-portable.exe
 if ((Get-FileHash $alacritty).Hash -ne "5ad70ddc5c2a2bfe84084a2c4c73558e9360914f035a902d7a69277be7249f1f") { throw "Alacritty is not what it was." }
 Copy-Item "$Mesa\*.dll" $folder
-Copy-Item "$Mesa\*.dll" (Join-Path (Split-Path $T3tui) "window")
 "Windows $([Environment]::OSVersion.Version)"
 $ErrorActionPreference = "Continue"
 & $T3tui "http://127.0.0.1:8124/pair#token=GOODCODE" 2>$null
@@ -130,13 +129,6 @@ Save-Screen "kept-before"
 Click-Sidebar $process
 Start-Sleep 1
 Save-Screen "kept"
-[Windows.Forms.SendKeys]::SendWait("%m")
-Wait-Until "T3TUI's own window" { Get-Process t3tui-window -ErrorAction SilentlyContinue | Where-Object MainWindowTitle }
-Start-Sleep 4
-Save-Screen "kept-window"
-Get-Process t3tui-window | Stop-Process -Force
-Start-Sleep 2
-[Mouse]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
 [Windows.Forms.SendKeys]::SendWait("{ESC}")
 Wait-Until "Hiding the notice" { -not (Get-Config).mouseNotice }
 Save-Screen "kept-hidden"

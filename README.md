@@ -1,53 +1,35 @@
-# t3tui
+# t3native
 
-A terminal client for [T3 Code](https://github.com/pingdotgg/t3code). It runs on your machine and talks to a T3 Code server anywhere: the same laptop, a dev box over SSH, or an address on your tailnet.
+Native clients for [T3 Code](https://github.com/pingdotgg/t3code): **t3tui** in the terminal, and [**T3 Desk**](#t3-desk) in a window. They run on your machine and talk to a T3 Code server anywhere: the same laptop, a dev box over SSH, or an address on your tailnet.
+
+**This is alpha, under heavy development.** Things break, and they change from one day to the next. The agents run on the server, so a client that crashes does not stop them. [Tell us](https://github.com/smrdotgg/t3tui/issues) what broke.
+
+**It is fast.** t3tui draws its first frame 3.5 ms after you press enter, and has your threads on the screen after 16.4 ms. From a key to the screen takes 0.3 ms, and it uses 8.8 MB of memory. That is version 0.9.0 on Linux, on a 2.9 GHz Xeon with the server on the same machine, and [scripts/speed.py](scripts/speed.py) measures it on yours.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/aside-light.svg">
   <img alt="A thread in t3tui, with the threads at the left, and its branch, tasks, agents, side chats and terminals at the right" src="docs/aside.svg">
 </picture>
 
-Here too is [T3 Desk](#t3-desk), the same client as a desktop app.
-
 ## Install
 
-macOS 14 or newer, and Linux:
+One line installs both: `t3tui`, which you run in a terminal, and T3 Desk, which is among your apps. macOS 14 or newer, and Linux:
 
 ```sh
-curl -fsSL https://github.com/smrdotgg/t3tui/releases/latest/download/install.sh | sh && ~/.local/bin/t3tui
+curl -fsSL https://t3native.smr.gg/install.sh | sh
 ```
 
 Windows, in PowerShell:
 
 ```powershell
-irm https://github.com/smrdotgg/t3tui/releases/latest/download/install.ps1 | iex; t3tui
+irm https://t3native.smr.gg/install.ps1 | iex
 ```
 
-There is nothing else to install. t3tui itself is one file: 5 to 7 MB. The scripts check the download against the release's checksums, install to `~/.local/bin` or `%LOCALAPPDATA%\Programs\t3tui`, and add that folder to your PATH. [install.sh](install.sh) and [install.ps1](install.ps1) list the settings that change this.
+There is nothing else to install. The scripts check what they download against the release's checksums. t3tui is one file of 5 to 7 MB in `~/.local/bin` or `%LOCALAPPDATA%\Programs\t3tui`, and that folder is added to your PATH. T3 Desk goes to the Applications folder in your home folder, to your desktop's applications, or to the Start menu, for you alone. On a Linux machine without a screen it is left out. [install.sh](install.sh) and [install.ps1](install.ps1) list the settings that change this.
 
-**Updates.** While t3tui is open it asks GitHub once an hour for a newer version, and installs it without a word. `Restart to update` then shows in the bottom right corner. Click it, and the new version opens in the same place: the same thread, with everything you had written and attached. Each open t3tui downloads to a folder of its own, checks the download, and only then takes its turn to replace the installed one, if that is still older. So any number of them can be open, and one that crashes or loses its network leaves the installed one as it was. To update by hand, turn this off in `/settings` and run `t3tui update`.
+**Updates.** While t3tui is open it asks GitHub once an hour for a newer version, and installs both without a word. `Restart to update` then shows in the bottom right corner. Click it, and the new version opens in the same place: the same thread, with everything you had written and attached. Each open t3tui downloads to a folder of its own, checks the download, and only then takes its turn to replace the installed one, if that is still older. So any number of them can be open, and one that crashes or loses its network leaves the installed one as it was. To update by hand, turn this off in `/settings` and run `t3tui update`, or the line above again. T3 Desk does not look for updates itself.
 
-`t3tui uninstall` removes it all: the program, the app, and what the installer added to your PATH. Your saved servers and settings stay, for if you come back; `t3tui uninstall --all` removes those too.
-
-The installer also adds **T3TUI** to the Start menu, or on a desktop system to your applications. It opens t3tui in a window of its own, so there is no terminal to open first.
-
-```sh
-t3tui app            # add it again, such as after removing it
-t3tui app desktop    # put an icon on the desktop too
-t3tui app remove     # take it away, for good
-```
-
-The window is [Alacritty](https://alacritty.org) with T3TUI's name and icon: one program of about 6 MB that draws on the graphics card, with no tabs or menus. Everything Alacritty can be [told to do](https://alacritty.org/config-alacritty.html) goes in `window.toml` in the config folder, `~/.config/t3tui` or `%APPDATA%\t3tui`. A larger font, for example:
-
-```toml
-[font]
-size = 14
-```
-
-- **Windows.** To pin it to the taskbar, right-click T3TUI in the Start menu, and not the open window. On a computer without OpenGL 3.3, such as some virtual machines, it opens in Windows Terminal, or in the console where that is missing.
-- **macOS.** The app is in the Applications folder in your home folder.
-- **Linux.** It opens in Alacritty if you have that, with your own settings, and otherwise in your desktop's terminal.
-- **WSL.** Install t3tui on Windows itself to get the app.
+`t3tui uninstall` removes both, and what the installer added to your PATH. Your saved servers and settings stay, for if you come back; `t3tui uninstall --all` removes those too.
 
 ## Connect
 
@@ -124,7 +106,7 @@ Type and press enter. Everything else is in the palette, on `ctrl+k`.
 **When the mouse does not work.** Some terminals keep it to themselves, and t3tui then says so in the corner. The usual reasons:
 
 - **tmux** keeps it until you put `set -g mouse on` in `~/.tmux.conf`.
-- **Windows 10** does not pass it on to most terminals, Alacritty among them. Windows Terminal and T3TUI's own window bring their own copy of the part that does.
+- **Windows 10** does not pass it on to most terminals, Alacritty among them. Windows Terminal brings its own copy of the part that does, and T3 Desk does without.
 
 **Colors.** What the mouse is on lights up in a shade of the terminal's own background, which t3tui asks the terminal for. Where Windows keeps that question from the terminal, as with Alacritty, t3tui looks at three lines of pixels across its own window instead, and keeps only their most common color.
 
@@ -200,19 +182,7 @@ The same client as an app for the desktop, for macOS, Linux, and Windows. It loo
   <img alt="T3 Desk: the threads at the left, a thread where the agent works, and its changes at the right" src="docs/desk.png">
 </picture>
 
-macOS 14 or newer, and Linux:
-
-```sh
-curl -fsSL https://github.com/smrdotgg/t3tui/releases/latest/download/install-desk.sh | sh
-```
-
-Windows, in PowerShell:
-
-```powershell
-irm https://github.com/smrdotgg/t3tui/releases/latest/download/install-desk.ps1 | iex
-```
-
-It comes to your applications or the Start menu, for you alone. Run the same line again to update it. To remove it, end the first with `| sh -s remove`, or put `$env:T3DESK_REMOVE = 1;` before the second. Linux needs the C library of Ubuntu 22.04 or newer, a driver for Vulkan, and what GNOME and KDE stand on themselves: HarfBuzz, FreeType, Fontconfig, xkbcommon, and the client libraries of Wayland and X.
+It comes with [the installer](#install). Linux needs the C library of Ubuntu 22.04 or newer, a driver for Vulkan, and what GNOME and KDE stand on themselves: HarfBuzz, FreeType, Fontconfig, xkbcommon, and the client libraries of Wayland and X.
 
 Connect with `you@server`, for which it needs what [SSH](#connect) needs above, or with a pairing link. It shares its servers with t3tui, so one that you paired in either is in both.
 
@@ -235,7 +205,7 @@ On a Mac it is `⌘` instead of `ctrl`. The palette shows the other keys beside 
 
 What it does not have yet:
 
-- **Everywhere.** The file browser, the browser preview, terminals side by side, and a view for images: those open in your own app for them. It does not update itself.
+- **Everywhere.** The file browser, the browser preview, terminals side by side, and a view for images: those open in your own app for them.
 - **Mouse.** The right button does nothing, as Blood's windows do not pass it on. What T3 Code has there is behind the `…` of a thread and below each message. For the same reason files can't be dropped on it: use the paper clip, or paste them.
 - **Screen readers.** They can read the buttons and the threads on macOS and Windows, but not the fields you write in, and nothing on Linux.
 - **Linux.** Under Wayland, input methods such as those for Chinese and Japanese do not work. Emoji have no color. Pasting images and files needs `wl-clipboard` or `xclip`. `ctrl+q` closes the window from a terminal too.
@@ -256,7 +226,7 @@ This is an independent project, not made by the T3 Code team.
 
 ## Develop
 
-Written in [Blood](https://blood-lang.org), version 0.0.22, with no other library than the ones that come with it. Two short files in C, [tui/native/console.c](tui/native/console.c) and [core/native/zone.c](core/native/zone.c), ask Windows for the three things that Blood does not. [scripts/window.mjs](scripts/window.mjs) gathers what draws the app's window, and [its licenses](scripts/window-licenses.txt) come with it.
+Written in [Blood](https://blood-lang.org), version 0.0.22, with no other library than the ones that come with it. Two short files in C, [tui/native/console.c](tui/native/console.c) and [core/native/zone.c](core/native/zone.c), ask Windows for the three things that Blood does not.
 
 ```sh
 sh scripts/get-blood.sh ~/blood    # the compiler, for Linux and for Macs with Apple silicon
@@ -290,5 +260,15 @@ T3DESK_FONTS=desktop/fonts dist/t3desk '<link>'    # in another one
 ```
 
 All of its places and sizes are worked out before a frame is drawn, in the files that begin with `gui`, and the `_view` files only draw them. So its tests can press, drag and type in the whole app without a window.
+
+`python3 scripts/speed.py dist/t3tui` times a t3tui on Linux: how long it takes to start, and to show a key. Measure a release and not a `--dev` build.
+
+**The website** is in [website](website). A push to `main` puts it on [t3native.smr.gg](https://t3native.smr.gg), and a push to any other branch on `<alias>-t3native.smr.gg`, until the branch is deleted. The alias is the branch's name in lower case, with a hyphen for everything that is not a letter or a digit: `feature/New_Thing` is on `feature-new-thing-t3native.smr.gg`. [branch.mjs](website/scripts/branch.mjs) works it out.
+
+It has a side for T3 Desk and one for t3tui, at `/tui`, and their videos show the same work at the same time. Light or dark is up to the browser. It serves [install.sh](install.sh) and [install.ps1](install.ps1) as they are here, so a branch's website has the branch's own. `node website/video/desk.mjs <t3desk> <dark or light>` records T3 Desk: the app itself, on a screen that is not there.
+
+```sh
+cd website && npm ci && npm run dev
+```
 
 Pushing a tag such as `v0.1.0` builds every platform, installs and runs each one on its own system, and then publishes the release. Blood makes LLVM's own language for all of them on Linux, and each system makes its program of that with Clang.

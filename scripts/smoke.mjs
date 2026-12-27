@@ -1,5 +1,5 @@
 // Runs a built t3tui against a stand-in server: node scripts/smoke.mjs <binary>
-// or only the server, for scripts/try-app: node scripts/smoke.mjs --serve <port>
+// or only the server, for scripts/try-mouse: node scripts/smoke.mjs --serve <port>
 // It pairs, lists threads, and with node-pty installed also draws and types in a real terminal.
 import assert from "node:assert/strict"
 import { spawn, spawnSync } from "node:child_process"

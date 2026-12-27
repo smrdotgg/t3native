@@ -5,7 +5,11 @@ import { createHash, randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 import { deflateSync } from "node:zlib"
 import { terminals } from "./demo_shell.mjs"
-import { contents, DIFF, folders, gitOf, item, projects, providers, servers, tasks, threads, usageOf } from "./demo_world.mjs"
+import { item } from "./demo_world.mjs"
+
+/** `DEMO_WORLD` is another module with the same names in it. It can have its own agent too, as `work`. */
+const world = await import(process.env.DEMO_WORLD ?? "./demo_world.mjs")
+const { contents, DIFF, folders, gitOf, projects, providers, servers, tasks, threads, usageOf } = world
 
 const port = Number(process.argv[2] ?? 4747)
 const rows = threads()
@@ -16,6 +20,8 @@ const waiting = new Map()
 /** Everybody who listens, as a function that takes the next value: to the list, and to one thread. */
 const shells = new Set()
 const readers = new Map()
+/** Says again how a folder is, for each that is looked at. */
+const checkouts = new Set()
 
 const held = (id) => {
   if (!models.has(id)) models.set(id, { runs: [], runtimeRequests: [], subagents: [], plans: [], checkpoints: [], providerThreads: [], ...contents(id) })
@@ -62,6 +68,7 @@ const wait = (ms) => new Promise((done) => setTimeout(done, ms * pace))
 
 /** Works on a message for a few seconds, as an agent would. */
 async function work(id, text, attachments) {
+  if (world.work) return world.work({ id, text, held, put, patch, event, read, look: () => checkouts.forEach((say) => say()) })
   const runId = randomUUID()
   const own = { runId, startedAt: now(), completedAt: null }
   put(id, item("user_message", { ...own, completedAt: now(), text, createdBy: "user", attachments }))
@@ -286,7 +293,13 @@ function serve({ id, tag, payload }, say, gone) {
       chunk({ kind: "snapshot", projection: { thread: rowOf(payload.threadId), messages: [], ...rest, visibleTurnItems: items.map((each, position) => ({ position, visibility: "local", item: each })) }, hasMoreHistory: false, historyCursor: null })
       break
     }
-    case "subscribeVcsStatus": chunk(gitOf(payload.cwd)); break
+    case "subscribeVcsStatus": {
+      const tellGit = () => chunk(gitOf(payload.cwd))
+      tellGit()
+      checkouts.add(tellGit)
+      gone.push(() => checkouts.delete(tellGit))
+      break
+    }
     case "subscribeTerminalMetadata": gone.push(terminals.follow(chunk)); break
     case "subscribeDiscoveredLocalServers": chunk({ servers }); break
     case "scheduledTasks.subscribe": chunk({ tasks: tasks() }); break
@@ -370,5 +383,8 @@ server.on("upgrade", (request, socket) => {
     }
   })
 })
+
+/** What a script that brings its own world does with the threads from outside. */
+export const stage = { rows, models, tell }
 
 server.listen(port, "127.0.0.1", () => console.log(`http://127.0.0.1:${port}/pair#token=GOODCODE`))

@@ -231,19 +231,6 @@ test "scripts are those of the settings, unless the project has its own" {
     assert labels(mut a).contains("|Switch branch…|Run usual|Usage|")
 }
 
-test "a window opens where there can be one" {
-    let a = begin("")
-    a.open_window()
-    assert a.client.toast.bad && a.client.out.is_empty()
-    a.has_window = true
-    a.open_window()
-    assert a.client.out[0] is .Work { .. }
-    if a.client.out[0] is .Work { id, .. } {
-        a.replied(id, act.Reply { on: true })
-    }
-    assert !a.client.toast.bad
-}
-
 priv fn ignored(mut _c: client.Client, move _with: act.Args, move _said: str) {}
 
 test "a name to change is all selected each time it is asked for" {

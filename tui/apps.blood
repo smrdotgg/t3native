@@ -1,0 +1,161 @@
+/// What the installers put among the system's applications, and how it goes away again: T3 Desk, and the
+/// T3TUI of versions 0.5.0 to 0.9.1, which opened a terminal with t3tui in it.
+namespace apps
+
+/// A path as the installer writes it in a desktop entry's Exec, which is quoted once for that and once
+/// as a value.
+pub fn exec_quoted(path: str) -> str {
+    let once = path.replace("\\", "\\\\").replace("\"", "\\\"").replace("`", "\\`").replace("$$", "\\$$").replace("%", "%%")
+    "\"${once.replace("\\", "\\\\")}\""
+}
+
+priv fn data_home() -> str needs { std.sys.Env } {
+    let own = disk.env("XDG_DATA_HOME")
+    if own != "" { own } else { disk.join([disk.home(), ".local", "share"]) }
+}
+
+priv fn local() -> str needs { std.sys.Env } {
+    let own = disk.env("LOCALAPPDATA")
+    if own != "" { own } else { disk.join([disk.home(), "AppData", "Local"]) }
+}
+
+/// Runs a script of Windows' own, which alone knows where its shortcuts are.
+priv fn script(code: str, env: Vec<(str, str)>) needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { disk.Failed } {
+    // What it works on is given like this, so no path is ever read as a script.
+    let done = disk.run(disk.Run { program: "powershell", args: ["-NoProfile", "-ExecutionPolicy", "Bypass", "-EncodedCommand", disk.encoded(code)], env: env.clone() })
+    if !done.ok { fail disk.Failed { why: if done.said == "" { "PowerShell did not run." } else { done.said } } }
+}
+
+// T3 Desk.
+
+pub const DROP_DESK: str = r##"
+$ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
+try {
+  $exe = $env:T3TUI_DESK
+  if (Get-Process t3desk -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }) { throw "T3 Desk is open. Close it first." }
+  $link = Join-Path ([Environment]::GetFolderPath("Programs")) "T3 Desk.lnk"
+  if ((Test-Path -LiteralPath $link) -and (New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath -eq $exe) { Remove-Item -LiteralPath $link -Force }
+  Remove-Item -LiteralPath (Split-Path $exe) -Recurse -Force
+} catch {
+  [Console]::Error.WriteLine($_.Exception.Message)
+  exit 1
+}
+"##
+
+/// The folder that the installer puts T3 Desk in.
+priv fn desk_place() -> str needs { std.sys.Env } {
+    match disk.os() {
+        .Windows => disk.join([local(), "Programs", "t3desk"])
+        .Mac => disk.join([disk.home(), "Applications", "T3 Desk.app"])
+        .Linux => disk.join([data_home(), "t3desk"])
+    }
+}
+
+/// Removes T3 Desk, and says whether there was one. `dir` is where t3tui is.
+pub fn drop_desk(dir: str) -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { disk.Failed } {
+    let place = desk_place()
+    let program = match disk.os() {
+        .Windows => disk.join([place.clone(), "t3desk.exe"])
+        .Mac => disk.join([place.clone(), "Contents", "MacOS", "t3desk"])
+        .Linux => disk.join([place.clone(), "t3desk"])
+    }
+    if !disk.exists(program) { return false }
+    if disk.os() == .Windows {
+        script(DROP_DESK, [("T3TUI_DESK", program)])?
+        return true
+    }
+    if disk.os() == .Linux {
+        let link = disk.join([dir.clone(), "t3desk"])
+        if (std.sys.Fs.resolve(link) ?? "") == (std.sys.Fs.resolve(program) ?? program.clone()) { disk.remove_file(link)? }
+        let entry = disk.join([data_home(), "applications", "t3-desk.desktop"])
+        if (disk.text_of(entry) ?? "").contains(exec_quoted(program)) {
+            disk.remove_file(entry)?
+            let icons = disk.join([data_home(), "icons", "hicolor"])
+            for size in disk.names_in(icons) {
+                for name in ["t3-desk.png", "t3-desk.svg"] { disk.remove_file(disk.join([icons.clone(), size.clone(), "apps", name.clone()]))? }
+            }
+            if disk.exists(disk.join([icons.clone(), "icon-theme.cache"])) {
+                let _ = disk.run(disk.Run { program: "gtk-update-icon-cache", args: ["-q", "-t", "-f", icons] })
+            }
+        }
+    }
+    disk.remove(place)?
+    true
+}
+
+// The T3TUI that there was.
+
+pub const DROP_OLD: str = r##"
+$ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
+try {
+  foreach ($folder in "Programs", "Desktop") {
+    $path = Join-Path ([Environment]::GetFolderPath($folder)) "T3TUI.lnk"
+    if (Test-Path $path) { Remove-Item $path }
+  }
+} catch {
+  [Console]::Error.WriteLine($_.Exception.Message)
+  exit 1
+}
+"##
+
+/// What drew its window on Windows, in a folder that the person may have picked.
+const WINDOW: [str; 6] = ["t3tui-window.exe", "conpty.dll", "OpenConsole.exe", "LICENSES.txt", "launch.toml", "defaults.toml"]
+
+/// Whether a file beside t3tui was the window's, or what an update left of it.
+pub fn is_window(name: str) -> bool {
+    for one in WINDOW {
+        if name == one || name.starts_with("$one.old-") { return true }
+    }
+    false
+}
+
+/// The Mac's own Desktop folder, or what Linux calls it.
+priv fn desktop() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    if disk.os() == .Linux {
+        let ran = disk.run(disk.Run { program: "xdg-user-dir", args: ["DESKTOP"] })
+        let found = std.text.from_utf8_lossy(ran.out).trim()
+        if found != "" && found != disk.home() { return found }
+    }
+    disk.join([disk.home(), "Desktop"])
+}
+
+/// Removes the T3TUI app that older versions added, where there is one. The installers run this each
+/// time. `program` is this t3tui.
+pub fn drop_old(program: str) needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Process } fails { disk.Failed } {
+    match disk.os() {
+        .Windows => {
+            let image = disk.join([disk.dirname(program), "t3tui.ico"])
+            if disk.exists(image) {
+                script(DROP_OLD, [])?
+                disk.remove(disk.join([local(), "Microsoft", "Windows Terminal", "Fragments", "t3tui"]))?
+                disk.remove_file(image)?
+            }
+            let window = disk.join([disk.dirname(program), "window"])
+            for name in disk.names_in(window) {
+                if !is_window(name) { continue }
+                let path = disk.join([window.clone(), name.clone()])
+                // Windows does not delete what is open, but it renames it. The next update deletes that.
+                disk.remove_file(path) catch { _ => if !name.contains(".old-") { disk.rename(path, "$path.old-${when.now()}")? } }
+            }
+            disk.drop_empty(window)?
+        }
+        .Mac => {
+            disk.remove_file(disk.join([desktop(), "T3TUI.app"]))?
+            disk.remove(disk.join([disk.home(), "Applications", "T3TUI.app"]))?
+        }
+        .Linux => {
+            disk.remove_file(disk.join([desktop(), "t3tui.desktop"]))?
+            disk.remove_file(disk.join([data_home(), "applications", "t3tui.desktop"]))?
+            disk.remove_file(disk.join([data_home(), "icons", "hicolor", "256x256", "apps", "t3tui.png"]))?
+        }
+    }
+    if disk.os() != .Windows {
+        let own = disk.join([data_home(), "t3tui"])
+        disk.remove(disk.join([own.clone(), "window"]))?
+        disk.drop_empty(own)?
+    }
+    // Whether the person wanted it.
+    disk.remove_file(disk.join([disk.config_dir(), "app"]))?
+}

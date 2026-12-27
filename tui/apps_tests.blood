@@ -1,0 +1,40 @@
+namespace apps_tests
+
+test "a path in a desktop entry is quoted twice, as the installer does" {
+    assert apps.exec_quoted("/a b/t3desk") == "\"/a b/t3desk\""
+    assert apps.exec_quoted("/a\"b$$c/100%") == "\"/a\\\\\"b\\\\$$c/100%%\""
+}
+
+test "only the files of the old window count as its own" {
+    for name in ["t3tui-window.exe", "launch.toml", "conpty.dll.old-17-3"] { assert apps.is_window(name) }
+    for name in ["window.exe", "launch.toml.mine", "notes"] { assert !apps.is_window(name) }
+}
+
+test "what an older t3tui put among the apps goes, and nothing else does" {
+    // Another system has its own places for this.
+    if disk.os() != .Linux { return }
+    provide { std.sys.SystemFs, std.sys.SystemProcess, std.sys.Clock.Live, std.sys.Env.Test } {
+        let t = std.r#test.TempDir.new_in("/tmp", "t3tui-old-")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = t.path()
+        std.sys.Env.Test.set("HOME", home)
+        std.sys.Env.Test.set("T3TUI_HOME", "$home/own")
+        std.sys.Env.Test.set("PATH", "$home/none")
+        let share = "$home/.local/share"
+        let theirs: Vec<str> = ["$home/Desktop/t3tui.desktop", "$share/applications/t3tui.desktop", "$share/icons/hicolor/256x256/apps/t3tui.png", "$share/t3tui/window/x", "$home/own/app"]
+        let others: Vec<str> = ["$home/Desktop/mine.desktop", "$share/applications/t3-desk.desktop", "$home/own/config.json", "$home/own/window.toml"]
+        for group in [theirs.clone(), others.clone()] {
+            for path in group {
+                disk.make_folder(disk.dirname(path))?
+                disk.put(path, b"x", 0o644)?
+            }
+        }
+        // The second time there is nothing left to do.
+        for _ in 0..2 {
+            apps.drop_old("$home/bin/t3tui")?
+            for path in theirs { assert !disk.exists(path) }
+            for path in others { assert disk.exists(path) }
+        }
+        assert !disk.exists("$share/t3tui")
+    }
+}

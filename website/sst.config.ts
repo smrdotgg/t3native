@@ -3,16 +3,19 @@
 export default $config({
   app(input) {
     return {
-      name: "t3tui",
+      name: "t3native",
       removal: input?.stage === "production" ? "retain" : "remove",
       protect: input?.stage === "production",
       home: "cloudflare",
     }
   },
   async run() {
+    // scripts/branch.mjs says which, for the workflow. Without one it is at an address of Cloudflare's.
+    const host = $app.stage === "production" ? "t3native.smr.gg" : process.env["SITE_HOST"]
     const site = new sst.cloudflare.StaticSiteV2("Website", {
       build: { command: "npm run build", output: "dist" },
-      domain: $app.stage === "production" ? "t3tui.smr.gg" : undefined,
+      environment: host ? { SITE_HOST: host } : {},
+      domain: host,
       notFound: "404",
     })
     return { url: site.url }

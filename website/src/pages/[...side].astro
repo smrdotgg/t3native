@@ -1,0 +1,443 @@
+---
+// One page with two sides, t3tui and T3 Desk. Each has an address, and both hold all of it, so that a
+// click on a tab only shows the other. Light or dark is up to the browser.
+import sans from "geist/fonts/geist-sans/Geist-Variable.woff2?url"
+import mono from "geist/fonts/geist-mono/GeistMono-Variable.woff2?url"
+import icon from "../../../docs/icon.svg?url"
+import { HOST } from "../../scripts/branch.mjs"
+import tuiAv1 from "../video/demo.av1.mp4?url"
+import tuiH264 from "../video/demo.h264.mp4?url"
+import tuiPoster from "../video/poster.webp?url"
+import darkAv1 from "../video/desk.dark.av1.mp4?url"
+import darkH264 from "../video/desk.dark.h264.mp4?url"
+import darkPoster from "../video/desk.dark.webp?url"
+import lightAv1 from "../video/desk.light.av1.mp4?url"
+import lightH264 from "../video/desk.light.h264.mp4?url"
+import lightPoster from "../video/desk.light.webp?url"
+
+export const getStaticPaths = () => [{ params: { side: undefined } }, { params: { side: "tui" } }]
+const side = Astro.params.side ?? "gui"
+
+// A branch's own address, so that what it says to run can be tried before it is out.
+const host = process.env["SITE_HOST"] ?? HOST
+const systems = [
+  { id: "windows", name: "Windows", command: `irm https://${host}/install.ps1 | iex` },
+  { id: "unix", name: "Mac / Linux", command: `curl -fsSL https://${host}/install.sh | sh` },
+]
+// The terminal has one video. In light its colors are turned round, as a light terminal's are.
+const terminal = { av1: tuiAv1, h264: tuiH264, poster: tuiPoster }
+const sides = [
+  {
+    id: "gui", href: "/", name: "GUI", width: 2064, height: 1088,
+    dark: { av1: darkAv1, h264: darkH264, poster: darkPoster }, light: { av1: lightAv1, h264: lightH264, poster: lightPoster },
+    label: "T3 Desk at work: a new thread finds out why checkout is slow and fixes it, while another asks to run a command",
+  },
+  {
+    id: "tui", href: "/tui", name: "TUI", dark: terminal, light: terminal, width: 2576, height: 1360,
+    label: "t3tui at work: a new thread finds out why checkout is slow and fixes it, while another asks to run a command",
+  },
+]
+const says = "Native TUI and GUI clients for your T3 Code server"
+const shown = sides.find(({ id }) => id === side)!
+---
+
+<!doctype html>
+<html lang="en" data-side={side} data-commit={process.env["GITHUB_SHA"]}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>T3 Native</title>
+    <meta name="description" content={says} />
+    {host !== HOST && <meta name="robots" content="noindex" />}
+    <link rel="icon" type="image/svg+xml" href={icon} />
+    {[sans, mono].map((font) => <link rel="preload" as="font" type="font/woff2" href={font} crossorigin />)}
+    <link rel="preload" as="image" href={shown.dark.poster} media="(prefers-color-scheme: dark)" />
+    <link rel="preload" as="image" href={shown.light.poster} media="(prefers-color-scheme: light)" />
+  </head>
+  <body>
+    <nav>
+      <a href="https://github.com/smrdotgg/t3tui" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://x.com/smrdotgg" target="_blank" rel="noopener">Twitter</a>
+    </nav>
+    <main>
+      <header>
+        <div>
+          <div class="title">
+            <h1>T3 Native</h1>
+            {sides.map(({ id, href, name }) => <a href={href} data-to={id} aria-current={id === side ? "page" : undefined}>{name}</a>)}
+          </div>
+          <p>{says}</p>
+        </div>
+        <form class="install" aria-label="Install">
+          <fieldset class="tabs">
+            {
+              systems.map(({ id, name }) => (
+                <label>
+                  <input type="radio" name="system" value={id} checked={id === "unix"} />
+                  {name}
+                </label>
+              ))
+            }
+          </fieldset>
+          {
+            systems.map(({ id, command }) => (
+              <div class="command" data-system={id}>
+                <code>{command}</code>
+                <button type="button" aria-live="polite">Copy</button>
+              </div>
+            ))
+          }
+        </form>
+        <script is:inline>
+          // Before anything shows, so that the right tab is the first one seen.
+          if (/Windows/.test(navigator.userAgent)) {
+            document.querySelector("input[value=windows]").checked = true
+          }
+        </script>
+      </header>
+      <div class="screen">
+        {
+          sides.map(({ id, dark, light, width, height, label }) => (
+            <video
+              id={id} width={width} height={height} muted loop playsinline aria-label={label}
+              data-dark-av1={dark.av1} data-dark-h264={dark.h264} data-light-av1={light.av1} data-light-h264={light.h264}
+              style={`--dark: url(${dark.poster}); --light: url(${light.poster})`}
+            />
+          ))
+        }
+      </div>
+    </main>
+    <script>
+      const root = document.documentElement
+      const video = (side: string) => document.getElementById(side) as HTMLVideoElement
+      const other = (side: string) => (side === "tui" ? "gui" : "tui")
+      const side = () => root.dataset["side"] ?? "gui"
+
+      for (const command of document.querySelectorAll(".command")) {
+        const text = command.querySelector("code")?.textContent ?? ""
+        const button = command.querySelector("button")
+        let back = 0
+        button?.addEventListener("click", async () => {
+          await navigator.clipboard.writeText(text)
+          button.textContent = "Copied"
+          clearTimeout(back)
+          back = window.setTimeout(() => (button.textContent = "Copy"), 1500)
+        })
+      }
+
+      /** How far into the clip `b` is after `a`, in seconds. Both go round in the same time. */
+      const ahead = (a: HTMLVideoElement, b: HTMLVideoElement) => (b.currentTime - a.currentTime + a.duration) % a.duration
+
+      /** Both show the same work, so the one behind plays along, to be at the same moment when turned to. */
+      async function join(first: HTMLVideoElement, second: HTMLVideoElement) {
+        second.pause()
+        // To find a place takes a while. So it is one further on, to wait at until the first gets there.
+        second.currentTime = (first.currentTime + 2) % first.duration
+        await new Promise((done) => second.addEventListener("seeked", done, { once: true }))
+        setTimeout(() => second.play().catch(() => {}), ahead(first, second) * 1000)
+      }
+
+      function turn(to: string) {
+        if (to === side()) return
+        const [from, next] = [video(side()), video(to)]
+        root.dataset["side"] = to
+        for (const tab of document.querySelectorAll<HTMLElement>("[data-to]")) {
+          if (tab.dataset["to"] === to) tab.setAttribute("aria-current", "page")
+          else tab.removeAttribute("aria-current")
+        }
+        // They drift apart a little each time round. What is looked at goes on, and the other joins it.
+        const apart = from.paused || next.paused ? 0 : ahead(from, next)
+        if (Math.min(apart, next.duration - apart) > 0.2) join(next, from)
+      }
+      for (const tab of document.querySelectorAll<HTMLAnchorElement>("[data-to]")) {
+        const go = (event: MouseEvent) => {
+          // With these it opens somewhere else.
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+          event.preventDefault()
+          if (tab.dataset["to"] !== side()) history.pushState(null, "", tab.href)
+          turn(tab.dataset["to"] ?? "gui")
+        }
+        // As soon as it is pressed. The click is for the keyboard, and does nothing after a press.
+        tab.addEventListener("mousedown", go)
+        tab.addEventListener("click", go)
+      }
+      addEventListener("popstate", () => turn(location.pathname.startsWith("/tui") ? "tui" : "gui"))
+
+      // Safari plays a video only from a server that sends parts of a file, and Cloudflare's static
+      // files come whole. So the page gets the file itself, and plays it from memory.
+      const light = matchMedia("(prefers-color-scheme: light)")
+      async function load(video: HTMLVideoElement) {
+        const kind = video.canPlayType('video/mp4; codecs="av01.0.12M.08"') === "probably" ? "Av1" : "H264"
+        const file = await fetch(video.dataset[`${light.matches ? "light" : "dark"}${kind}`] ?? "")
+        if (!file.ok) throw new Error(`${file.url}: ${file.status}`)
+        video.src = URL.createObjectURL(await file.blob())
+        await new Promise((done) => video.addEventListener("loadeddata", done, { once: true }))
+      }
+      const [first, second] = [video(side()), video(other(side()))]
+      await load(first)
+      let plays = !matchMedia("(prefers-reduced-motion: reduce)").matches
+      if (plays) await first.play().catch(() => (plays = false))
+      first.controls = second.controls = !plays
+      await load(second)
+      if (plays) join(first, second)
+      light.addEventListener("change", async () => {
+        await load(video("gui"))
+        if (plays) join(video("tui"), video("gui"))
+      })
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  @font-face {
+    font-family: "Geist Mono";
+    font-weight: 100 900;
+    font-display: swap;
+    src: url("geist/fonts/geist-mono/GeistMono-Variable.woff2") format("woff2");
+  }
+  @font-face {
+    font-family: "Geist";
+    font-weight: 100 900;
+    font-display: swap;
+    src: url("geist/fonts/geist-sans/Geist-Variable.woff2") format("woff2");
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+  }
+  html {
+    color-scheme: light dark;
+    --mono: "Geist Mono", ui-monospace, monospace;
+    --font: var(--mono);
+    --back: #000;
+    --text: #e6e7eb;
+    --dim: #92959f;
+    --line: #2b2c31;
+    --field: #0b0b0d;
+    --on: #17181b;
+    background: var(--back);
+  }
+  html[data-side="gui"] {
+    --font: "Geist", ui-sans-serif, system-ui, sans-serif;
+    --back: #0a0e19;
+    --line: #262c3d;
+    --field: #0f1422;
+    --on: #1a2133;
+  }
+  @media (prefers-color-scheme: light) {
+    html {
+      --back: #fff;
+      --text: #17181b;
+      --dim: #666973;
+      --line: #d9dade;
+      --field: #fafafb;
+      --on: #ededf0;
+    }
+    html[data-side="gui"] {
+      --back: #eef2fa;
+      --dim: #5d6170;
+      --line: #ced5e4;
+      --field: #f8fafe;
+      --on: #dfe5f2;
+    }
+  }
+  body {
+    /* The videos are drawn larger than this, so they are sharpest here. */
+    --wide: 1288px;
+    color: var(--text);
+    font: 15px/1.5 var(--font);
+    width: min(100% - 48px, var(--wide));
+    margin: 0 auto;
+    padding-bottom: 48px;
+  }
+  button {
+    font: inherit;
+  }
+  :focus-visible,
+  label:has(:focus-visible) {
+    outline: 2px solid #d58be0;
+    outline-offset: 2px;
+  }
+  nav {
+    display: flex;
+    justify-content: flex-end;
+    gap: 24px;
+    padding: 24px 0;
+  }
+  a {
+    color: var(--dim);
+    text-decoration: none;
+  }
+  a:is(:hover, [aria-current]) {
+    color: var(--text);
+  }
+  .tabs {
+    display: flex;
+    border: 0;
+    padding: 0;
+  }
+  .tabs > * {
+    padding: 6px 14px;
+    border: 1px solid var(--line);
+    color: var(--dim);
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .tabs > * + * {
+    border-left: 0;
+  }
+  .tabs > :hover {
+    color: var(--text);
+  }
+  .tabs > :has(:checked) {
+    background: var(--on);
+    color: var(--text);
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 40px 48px;
+    padding: 16px 0 36px;
+  }
+  .title {
+    display: flex;
+    align-items: baseline;
+    --size: min(20px, 5.2vw);
+    gap: min(18px, 4.6vw);
+    font-size: var(--size);
+  }
+  /* As wide in either font, so that the links stay where they are when one is pressed. */
+  .title a {
+    width: 1.8em;
+  }
+  .title [aria-current] {
+    text-decoration: underline 2px;
+    text-underline-offset: 6px;
+  }
+  h1 {
+    width: calc(10.1 * var(--size));
+    margin-right: min(14px, 2vw);
+    white-space: nowrap;
+    font-size: 2em;
+    font-weight: 600;
+    letter-spacing: -0.04em;
+    line-height: 1.2;
+  }
+  html[data-side="gui"] h1 {
+    font-size: 2.2em;
+    letter-spacing: -0.02em;
+    line-height: calc(2.4 / 2.2);
+  }
+  header p {
+    margin-top: 8px;
+    color: var(--dim);
+  }
+  .install {
+    min-width: 0;
+    max-width: 100%;
+  }
+  fieldset {
+    justify-content: flex-end;
+  }
+  .install .tabs > * {
+    border-bottom: 0;
+  }
+  label input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .command {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    border: 1px solid var(--line);
+    background: var(--field);
+  }
+  .install:has([value="windows"]:checked) [data-system="windows"],
+  .install:has([value="unix"]:checked) [data-system="unix"] {
+    display: flex;
+  }
+  code {
+    padding: 18px 20px;
+    font: inherit;
+    font-family: var(--mono);
+    overflow-wrap: anywhere;
+    /* One click takes all of it. Some blockers stop the button, as scams copy commands too. */
+    -webkit-user-select: all;
+    user-select: all;
+  }
+  .command button {
+    flex: none;
+    align-self: stretch;
+    width: calc(6ch + 40px);
+    padding: 0;
+    border: 0;
+    border-left: 1px solid var(--line);
+    background: none;
+    color: var(--dim);
+    cursor: pointer;
+  }
+  .command button:hover {
+    background: var(--on);
+    color: var(--text);
+  }
+  .screen {
+    position: relative;
+    outline: 1px solid var(--line);
+  }
+  video {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 2576 / 1360;
+    object-fit: cover;
+    /* Until the video is there. */
+    background: var(--dark) 0 0 / cover;
+  }
+  @media (prefers-color-scheme: light) {
+    video {
+      background-image: var(--light);
+    }
+    #tui {
+      filter: invert(1) hue-rotate(180deg);
+    }
+  }
+  /* Not shown, it still plays along. */
+  html[data-side="tui"] #gui,
+  html[data-side="gui"] #tui {
+    position: absolute;
+    top: 0;
+    visibility: hidden;
+  }
+  @media (max-width: 700px) {
+    header {
+      padding: 16px 0 32px;
+    }
+    .install {
+      width: 100%;
+    }
+    .command {
+      font-size: 12px;
+    }
+    code {
+      padding: 14px;
+    }
+    .command button {
+      width: calc(6ch + 16px);
+    }
+    /* Only the thread in the middle, large enough to read. */
+    video {
+      aspect-ratio: 1243 / 1360;
+      object-position: 47.4% 0;
+      background-position: 47.4% 0;
+    }
+    #gui {
+      aspect-ratio: 1150 / 1088;
+      object-position: 45.1% 0;
+      background-position: 45.1% 0;
+    }
+  }
+</style>

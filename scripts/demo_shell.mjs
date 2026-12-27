@@ -2,15 +2,15 @@
 // be looked at without a real one. With DEMO_SHELL=1 they are real shells, which needs `script`.
 import { spawn } from "node:child_process"
 
-const PROMPT = "\x1b[32mdev@devbox\x1b[0m:\x1b[34m~/lantern\x1b[0m$ "
+const PROMPT = process.env.DEMO_PROMPT ?? "\x1b[32mdev@devbox\x1b[0m:\x1b[34m~/lantern\x1b[0m$ "
 const line = (...texts) => texts.map((text) => `${text}\r\n`).join("")
 
 const VITE = line("", "  \x1b[1;32mVITE\x1b[0m v8.1.0  ready in \x1b[1m214 ms\x1b[0m", "", "  \x1b[32m➜\x1b[0m  \x1b[1mLocal\x1b[0m:   \x1b[36mhttp://localhost:5173/\x1b[0m", "  \x1b[2m➜  Network: use --host to expose\x1b[0m", "")
 
 const PAGE = Array.from({ length: 80 }, (_, n) => `${String(n + 1).padStart(3)}  ${["# Setting up", "", "Install what the app needs, then start it:", "", "    pnpm install", "    pnpm dev", "", "It opens at the address it prints. Changes show at once."][n % 8]}`)
 
-/** What each command writes. */
-const commands = {
+/** What each command writes. One that takes its time gets the shell to write to, and gives a promise. */
+export const commands = {
   help: () => line(`Try ${Object.keys(commands).map((name) => `\x1b[1m${name}\x1b[0m`).join(", ")}.`),
   ls: () => line("\x1b[1;34mdocs\x1b[0m   \x1b[1;34msrc\x1b[0m   \x1b[1;34mtest\x1b[0m   package.json   pnpm-lock.yaml   README.md   \x1b[1;32mrun.sh\x1b[0m"),
   "git status": () => line("On branch \x1b[36mfix/offline-sync\x1b[0m", "Changes not staged for commit:", "\t\x1b[31mmodified:   src/sync/queue.ts\x1b[0m", "\t\x1b[31mmodified:   src/sync/socket.ts\x1b[0m", ""),
@@ -122,8 +122,9 @@ class Shell {
       this.say(VITE)
       return this.moved(this)
     }
-    if (command !== "") this.say(commands[command.replace(/^pnpm /, "")]?.() ?? line(`${command.split(" ")[0]}: command not found. Try \x1b[1mhelp\x1b[0m.`))
-    this.say(PROMPT)
+    const out = command === "" ? "" : commands[command.replace(/^pnpm /, "")]?.(this) ?? line(`${command.split(" ")[0]}: command not found. Try \x1b[1mhelp\x1b[0m.`)
+    if (out instanceof Promise) return void out.then(() => this.say(PROMPT))
+    this.say(out + PROMPT)
   }
 }
 

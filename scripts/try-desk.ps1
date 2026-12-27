@@ -1,6 +1,6 @@
-# Installs T3 Desk from a release that is not out yet, opens it on the demo server, takes pictures and
-# takes it away again: scripts/try-desk.ps1 <folder with the release> <picture.png>
-# It is for a machine of GitHub's: the T3 Desk in the Start menu becomes this one, and is gone at the end.
+# Installs a release that is not out yet, opens its T3 Desk on the demo server, and takes pictures:
+#   scripts/try-desk.ps1 <folder with the release> <picture.png>
+# It is for a machine of GitHub's: the T3 Desk that is there becomes this one.
 param([string]$Release, [string]$Picture)
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -55,11 +55,14 @@ Start-Sleep 3
 try {
   # With what it keeps in a folder of its own, and not where a person has it.
   $env:T3TUI_HOME = Join-Path $env:RUNNER_TEMP "kept"
-  $env:T3DESK_BASE_URL = "http://127.0.0.1:8126"
-  $env:T3DESK_INSTALL = Join-Path $env:RUNNER_TEMP "desk with a space"
-  $installer = Get-Content install-desk.ps1 -Raw
+  $env:T3TUI_BASE_URL = "http://127.0.0.1:8126"
+  $env:T3TUI_INSTALL = Join-Path $env:RUNNER_TEMP "t3tui with a space"
+  $env:T3TUI_NO_MODIFY_PATH = "1"
+  $installer = Get-Content install.ps1 -Raw
   Invoke-Expression $installer
-  $exe = Join-Path $env:T3DESK_INSTALL "t3desk\t3desk.exe"
+  $place = Join-Path $env:LOCALAPPDATA "Programs\t3desk"
+  $exe = Join-Path $place "t3desk.exe"
+  & "$env:T3TUI_INSTALL\t3tui.exe" --version
   $about = (Get-Item $exe).VersionInfo
   $about | Format-List ProductName, FileVersion | Out-String
   if ($about.ProductName -ne "T3 Desk") { throw "It does not say what it is." }
@@ -80,11 +83,10 @@ try {
   if ($colors -lt 200) { throw "The window is empty." }
   if ((Get-Content "$env:T3TUI_HOME\config.json" -Raw) -notmatch "127.0.0.1:4748") { throw "It did not pair." }
   # Again, over the one that is open, with one file that is another.
-  Add-Content "$env:T3DESK_INSTALL\t3desk\licenses\t3desk.txt" "x"
-  Set-Content "$env:T3DESK_INSTALL\mine.txt" "x"
+  Add-Content "$place\licenses\t3desk.txt" "x"
   Invoke-Expression $installer
-  if ((Get-Content "$env:T3DESK_INSTALL\t3desk\licenses\t3desk.txt" -Tail 1) -eq "x") { throw "It did not replace a file." }
-  Get-ChildItem "$env:T3DESK_INSTALL\t3desk" -Recurse -File | ForEach-Object FullName
+  if ((Get-Content "$place\licenses\t3desk.txt" -Tail 1) -eq "x") { throw "It did not replace a file." }
+  Get-ChildItem $place -Recurse -File | ForEach-Object FullName
   [Win]::SetForegroundWindow($app.MainWindowHandle) | Out-Null
   [Windows.Forms.SendKeys]::SendWait("typed by keys{ENTER}")
   Start-Sleep 2
@@ -131,11 +133,7 @@ try {
   Wait-Books 1 $books "The next window did not go on with what was not sent."
   Stop-Process $third
   $third.WaitForExit()
-  $env:T3DESK_REMOVE = "1"
-  Invoke-Expression $installer
-  if ((Test-Path (Split-Path $exe)) -or (Test-Path $link)) { throw "It was left behind." }
-  if (-not (Test-Path "$env:T3DESK_INSTALL\mine.txt")) { throw "It took what is not its own." }
-  "ok  T3 Desk installs, opens, pairs and goes away"
+  "ok  T3 Desk installs, opens and pairs"
 } finally {
   Stop-Process $files, $demo -ErrorAction SilentlyContinue
 }

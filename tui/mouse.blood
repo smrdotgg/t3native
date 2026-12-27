@@ -41,7 +41,7 @@ pub fn Unheard.at(mut u: Unheard, place: i64) -> bool {
 /// Whether a terminal with these variables passes on what it is asked for sure, or shares its
 /// window with what is not t3tui. `var` gives a variable, or "".
 pub fn trusts(var: str -> str) -> bool {
-    if !var("WT_SESSION").is_empty() || !var("T3TUI_WINDOW").is_empty() || !var("TERMINAL_EMULATOR").is_empty() { return true }
+    if !var("WT_SESSION").is_empty() || !var("TERMINAL_EMULATOR").is_empty() { return true }
     let program = var("TERM_PROGRAM")
     program == "vscode" || program == "WezTerm" || program == "Tabby" || program == "Hyper" || program == "zed"
 }

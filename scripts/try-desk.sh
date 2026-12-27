@@ -1,6 +1,6 @@
 #!/bin/sh
-# Installs T3 Desk from a release that is not out yet, opens it on the demo server, uses it with the mouse
-# and the keys, takes pictures and takes it away again:
+# Installs a release that is not out yet, opens its T3 Desk on the demo server, uses it with the mouse and
+# the keys, and takes pictures:
 #   sh scripts/try-desk.sh <folder with the release> <picture.png>
 # On Linux it needs Xvfb, xdotool, ImageMagick and a Vulkan driver, such as Mesa's that draws without a
 # card. On a Mac, what starts it has to be allowed to control the computer.
@@ -17,18 +17,17 @@ screen=
 trap 'kill $files $demo $screen 2>/dev/null || true; rm -rf "$work"' EXIT
 curl -fsS --retry 10 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:8126/SHA256SUMS
 # In a home folder of its own, and not where a person has it.
-unset XDG_DATA_HOME T3DESK_INSTALL
-export HOME="$work/home with a space" T3TUI_HOME="$work/kept" T3DESK_BASE_URL=http://127.0.0.1:8126
+unset XDG_DATA_HOME T3TUI_INSTALL T3TUI_NO_APP WAYLAND_DISPLAY
+export HOME="$work/home with a space" T3TUI_HOME="$work/kept" T3TUI_BASE_URL=http://127.0.0.1:8126 T3TUI_NO_MODIFY_PATH=1 DISPLAY=:9
 mkdir "$HOME"
-sh install-desk.sh
+sh install.sh
+"$HOME/.local/bin/t3tui" --version
 
 if [ "$(uname -s)" = Linux ]; then
   entry="$HOME/.local/share/applications/t3-desk.desktop"
   desktop-file-validate "$entry"
   Xvfb :9 -screen 0 1280x860x24 >/dev/null 2>&1 &
   screen=$!
-  export DISPLAY=:9
-  unset WAYLAND_DISPLAY
   sleep 2
   program="$HOME/.local/bin/t3desk"
   take() { import -window root "$1"; }
@@ -135,6 +134,4 @@ if command -v identify >/dev/null; then
   echo "The picture has $colors colors."
   [ "$colors" -gt 200 ] || { echo "The window is empty."; exit 1; }
 fi
-sh install-desk.sh remove
-if [ "$(uname -s)" = Linux ]; then [ ! -e "$HOME/.local/share/t3desk" ] && [ ! -e "$entry" ]; else [ ! -e "$HOME/Applications/T3 Desk.app" ]; fi
-echo "ok  T3 Desk installs, opens, pairs, takes keys and the mouse, and goes away"
+echo "ok  T3 Desk installs, opens, pairs, and takes keys and the mouse"

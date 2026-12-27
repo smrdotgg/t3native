@@ -1,4 +1,4 @@
-/// Takes t3tui off this computer.
+/// Takes t3tui and T3 Desk off this computer.
 namespace uninstall
 
 /// The folder of a line that puts it first on the PATH: `export PATH="<folder>:$$PATH"`, or fish's
@@ -144,12 +144,8 @@ try {
 priv fn remove_on_windows(program: str) -> bool needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Process } fails { disk.Failed } {
     let dir = disk.dirname(program)
     let id = "${when.now()}-${std.sys.Process.pid()}"
-    let files = shortcut.window_files(program)
-    files.push(program.clone())
-    for file in files {
-        // Another t3tui may be open, and its files too. Windows lets those be renamed.
-        if disk.exists(file) { disk.rename(file, "$file.old-$id")? }
-    }
+    // It runs, and Windows lets it be renamed.
+    disk.rename(program, "$program.old-$id")?
     let alone = true
     for name in inside(disk.join([dir.clone(), "window"])) { alone = alone && name.contains(".old-") }
     for name in inside(dir) { alone = alone && (name.contains(".old-") || name == "window") }
@@ -162,10 +158,11 @@ priv fn remove_on_windows(program: str) -> bool needs { std.sys.Clock, std.sys.E
     alone
 }
 
-/// Whether a file in the settings folder is t3tui's own.
+/// Whether a file in the settings folder is of t3tui or T3 Desk.
 pub fn is_setting(name: str) -> bool {
-    if name == "app" || name == "window.toml" || name == "config.json" { return true }
-    numbered(name, "resume-", ".json", true) || numbered(name, "config.json.", ".tmp", false)
+    // The window that window.toml was for is gone since 0.10.0.
+    if name == "config.json" || name == "desktop.json" || name == "unsent" || name == "window.toml" { return true }
+    numbered(name, "resume-", ".json", true) || numbered(name, "config.json.", ".tmp", false) || numbered(name, "desktop.json.", ".tmp", false)
 }
 
 /// Whether a name has only digits, or dashes too, between these two ends.
@@ -178,23 +175,21 @@ priv fn numbered(name: str, start: str, end: str, dashes: bool) -> bool {
     true
 }
 
-/// Removes t3tui from this computer. `program` is this t3tui. With `all`, its servers and settings go
-/// too. Returns what to tell the person.
+/// Removes t3tui and T3 Desk from this computer. `program` is this t3tui. With `all`, their servers and
+/// settings go too. Returns what to tell the person.
 pub fn uninstall(program: str, all: bool) -> str needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Process } fails { disk.Failed } {
     let dir = disk.dirname(program)
     let settings = disk.config_dir()
     let known = disk.exists(disk.join([settings.clone(), "config.json"]))
-    shortcut.forget_app(program)?
+    // First, since it can be open, and then nothing goes.
+    let desk = apps.drop_desk(dir)?
+    apps.drop_old(program)?
     // An installation that crashed can leave it.
     disk.remove(disk.join([dir.clone(), ".t3tui.lock"]))?
     let alone = true
     if disk.os() == .Windows {
         alone = remove_on_windows(program)?
     } else {
-        for file in shortcut.window_files(program) {
-            disk.remove(file)?
-            disk.drop_empty(disk.dirname(file))?
-        }
         disk.remove_file(program)?
         // What else is in there may count on the PATH that t3tui made.
         alone = inside(dir).is_empty()
@@ -202,11 +197,11 @@ pub fn uninstall(program: str, all: bool) -> str needs { std.sys.Clock, std.sys.
     }
     if all {
         for name in disk.names_in(settings) {
-            if is_setting(name) { disk.remove_file(disk.join([settings.clone(), name.clone()]))? }
+            if is_setting(name) { disk.remove(disk.join([settings.clone(), name.clone()]))? }
         }
     }
     disk.drop_empty(settings)?
-    let said: Vec<str> = ["Removed t3tui from $dir."]
+    let said: Vec<str> = ["Removed t3tui from $dir${if desk { ", and T3 Desk" } else { "" }}."]
     if !alone { said.push("That folder has other files in it, so it stays, and so does its place on your PATH.") }
     if known && all {
         said.push("Your servers and settings are gone too. To revoke this computer's access, use T3 Code's connection settings.")

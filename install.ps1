@@ -1,17 +1,20 @@
-# Installs t3tui on Windows:
-#   irm https://github.com/smrdotgg/t3tui/releases/latest/download/install.ps1 | iex
+# Installs t3native on Windows, which is t3tui for the terminal, and T3 Desk in the Start menu:
+#   irm https://t3native.smr.gg/install.ps1 | iex
+# Installing it again updates both, and "t3tui uninstall" removes both.
 #
-# $env:T3TUI_VERSION         a version to install, such as 0.1.0 (default: the newest)
-# $env:T3TUI_INSTALL         the folder to install to (default: %LOCALAPPDATA%\Programs\t3tui)
+# $env:T3TUI_VERSION         a version to install, such as 0.9.0 (default: the newest)
+# $env:T3TUI_INSTALL         the folder for t3tui (default: %LOCALAPPDATA%\Programs\t3tui)
 # $env:T3TUI_NO_MODIFY_PATH  set to 1 to leave your PATH alone
-# $env:T3TUI_NO_APP          set to 1 to not add T3TUI to the Start menu
+# $env:T3TUI_NO_APP          set to 1 to leave out T3 Desk
 # $env:T3TUI_AUTO            set to 1 by a t3tui that updates by itself: only over an older one
 & {
   $ErrorActionPreference = "Stop"
   $ProgressPreference = "SilentlyContinue"
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+  # Windows PowerShell has two connections to a host at most, and one more download would wait for them.
+  [Net.ServicePointManager]::DefaultConnectionLimit = 8
 
-  if (-not [Environment]::Is64BitOperatingSystem) { throw "t3tui needs 64-bit Windows." }
+  if (-not [Environment]::Is64BitOperatingSystem) { throw "t3native needs 64-bit Windows." }
 
   # Whether this is a terminal that a bar can be drawn in, and with what. This file is plain ASCII,
   # since `irm` reads it as something else than UTF-8.
@@ -28,11 +31,11 @@
     $full = [string][char]0x2588; $half = [string][char]0x258C; $rest = [string][char]0x2591; $yes = [string][char]0x221A
     $spin = "|", "/", "-", "\"
   }
-  $off = "$esc[0m"; $bold = "$esc[1m"; $dim = "$esc[90m"; $good = "$esc[32m"; $pink = "$esc[35m"
+  $off = "$esc[0m"; $bold = "$esc[1m"; $dim = "$esc[90m"; $good = "$esc[32m"; $warn = "$esc[33m"; $pink = "$esc[35m"
   # From blue to the pink of the icon.
   $shades = "$esc[38;5;75m", "$esc[38;5;111m", "$esc[38;5;141m", "$esc[38;5;176m"
   if ($env:NO_COLOR) {
-    $off = $bold = $dim = $good = $pink = ""
+    $off = $bold = $dim = $good = $warn = $pink = ""
     $shades = "", "", "", ""
     if ($env:WT_SESSION) { $rest = [string][char]0x2500 }
   }
@@ -64,6 +67,11 @@
     if ($fancy) { Write-Host "  $good$yes$off $($what.PadRight(11)) $dim$more$off" } elseif ($plain) { Write-Host $plain }
   }
 
+  # Says what was left out, and why.
+  function Skip([string]$what, [string]$why) {
+    if ($fancy) { Write-Host "  $warn!$off $($what.PadRight(11)) $dim$why$off" } else { Write-Host "$what`: $why" }
+  }
+
   # A path as a person knows it.
   function Short([string]$path) {
     if ($path.StartsWith("$env:USERPROFILE\", "OrdinalIgnoreCase")) { "~" + $path.Substring($env:USERPROFILE.Length) } else { $path }
@@ -76,6 +84,59 @@
     $inner.Message
   }
 
+  # Not with Get-FileHash, which Windows PowerShell does not find when PowerShell 7 started t3tui.
+  function Get-Sum([string]$path) {
+    $stream = [IO.File]::OpenRead($path)
+    try { [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($stream)) -replace "-" } finally { $stream.Dispose() }
+  }
+
+  # Puts the T3 Desk that was unpacked to $from in $to, and in the Start menu: all of it or, where it
+  # throws, nothing. Returns its version.
+  function Install-Desk([string]$from, [string]$to) {
+    $exe = Join-Path $to "t3desk.exe"
+    if (-not (Test-Path -LiteralPath $exe) -and (Test-Path -LiteralPath $to) -and (Get-ChildItem -LiteralPath $to -Force)) { throw "$to is something else" }
+    $asked = Start-Process "$from\t3desk.exe" -ArgumentList "--version" -Wait -PassThru -WindowStyle Hidden -RedirectStandardOutput "$from.version"
+    if ($asked.ExitCode -ne 0) { throw "it does not run on this computer" }
+    New-Item -ItemType Directory -Force -Path $to | Out-Null
+    # What an update renamed that was still open then.
+    Get-ChildItem -LiteralPath $to -Recurse -Force | Where-Object { $_.Name -match "^\.new-|\.old-" } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+    # First all of it beside its place, so that a full disk changes nothing.
+    $new = Join-Path $to ".new-$([Guid]::NewGuid())"
+    $done = @()
+    try {
+      Copy-Item -LiteralPath $from $new -Recurse
+      foreach ($file in Get-ChildItem -LiteralPath $new -Recurse -File) {
+        $place = Join-Path $to $file.FullName.Substring($new.Length + 1)
+        $old = $null
+        if (Test-Path -LiteralPath $place) {
+          # The fonts hardly ever change, and an open T3 Desk has them open.
+          if ((Get-Sum $place) -eq (Get-Sum $file.FullName)) { continue }
+          # Windows will not replace a program that is running, but it will rename it.
+          $old = "$place.old-$([Guid]::NewGuid())"
+          Move-Item -LiteralPath $place $old
+        }
+        $done = @(@{ to = $place; old = $old }) + $done
+        New-Item -ItemType Directory -Force -Path (Split-Path $place) | Out-Null
+        Move-Item -LiteralPath $file.FullName $place
+      }
+    } catch {
+      foreach ($each in $done) {
+        Remove-Item -LiteralPath $each.to -Force -ErrorAction SilentlyContinue
+        if ($each.old) { Move-Item -LiteralPath $each.old $each.to -Force }
+      }
+      throw
+    } finally {
+      Remove-Item -LiteralPath $new -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    foreach ($each in $done) { if ($each.old) { Remove-Item -LiteralPath $each.old -Force -ErrorAction SilentlyContinue } }
+    $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath("Programs")) "T3 Desk.lnk"))
+    $shortcut.TargetPath = $exe
+    $shortcut.WorkingDirectory = $env:USERPROFILE
+    $shortcut.Description = "Work with your T3 Code server"
+    $shortcut.Save()
+    "$(Get-Content "$from.version")".Trim()
+  }
+
   $repo = "https://github.com/smrdotgg/t3tui/releases"
   $base = if ($env:T3TUI_VERSION) { "$repo/download/v$($env:T3TUI_VERSION.TrimStart('v'))" } else { "$repo/latest/download" }
   # For trying out a release before it is published.
@@ -83,6 +144,9 @@
 
   # Windows on ARM runs the x64 build too.
   $name = "t3tui-windows-x64.zip"
+  $desk = "t3desk-windows-x64.zip"
+  $app = $env:T3TUI_NO_APP -ne "1"
+  $place = Join-Path $env:LOCALAPPDATA "Programs\t3desk"
   $dir = if ($env:T3TUI_INSTALL) { $env:T3TUI_INSTALL } else { Join-Path $env:LOCALAPPDATA "Programs\t3tui" }
   $auto = $env:T3TUI_AUTO -eq "1"
   # Before it downloads anything. One that was uninstalled in the meantime stays so.
@@ -94,51 +158,65 @@
     if ($fancy) {
       $verb = if (Test-Path (Join-Path $dir "t3tui.exe")) { "Updating" } else { "Installing" }
     } else {
-      Write-Host "Downloading t3tui for Windows"
+      Write-Host "Downloading t3native for Windows"
     }
-    # .NET downloads both files at once, from start to end in threads of its own. This one only looks
-    # at how far they are while it waits, and goes on the moment they are there.
-    $file = "$work\$name"
-    $client = New-Object Net.WebClient
-    $other = New-Object Net.WebClient
-    $from = "$base/$name"
+    # .NET downloads them all at once, from start to end in threads of its own. This one only looks at
+    # how far they are while it waits, and goes on the moment they are there.
+    $names = @($name) + @(if ($app) { $desk })
+    $clients = @()
+    $loads = @()
+    $from = ""
     try {
-      $archive = $client.DownloadFileTaskAsync($from, $file)
-      $sums = $other.DownloadStringTaskAsync("$base/SHA256SUMS")
-      if ($fancy) { $Host.UI.Write("`n  $bold$verb t3tui$off`n`n$esc[?25l") }
+      foreach ($each in @("SHA256SUMS") + $names) {
+        $client = New-Object Net.WebClient
+        $clients += $client
+        $loads += @{ name = $each; task = $client.DownloadFileTaskAsync("$base/$each", "$work\$each") }
+      }
+      if ($fancy) { $Host.UI.Write("`n  $bold$verb t3native$off`n`n$esc[?25l") }
       $tick = 0
-      foreach ($task in $archive, $sums) {
-        while (-not $task.Wait(60)) {
+      foreach ($load in $loads) {
+        $from = "$base/$($load.name)"
+        # One that failed is looked into below.
+        while ([Threading.Tasks.Task]::WaitAny([Threading.Tasks.Task[]]@($load.task), 60) -ne 0) {
           if ($fancy) {
-            $have = if ([IO.File]::Exists($file)) { (New-Object IO.FileInfo $file).Length } else { 0 }
-            $total = if ($client.ResponseHeaders) { [long]$client.ResponseHeaders["Content-Length"] } else { 0 }
+            $have = 0
+            $total = 0
+            for ($i = 0; $i -lt $names.Count; $i++) {
+              $path = "$work\$($names[$i])"
+              if ([IO.File]::Exists($path)) { $have += (New-Object IO.FileInfo $path).Length }
+              $head = $clients[$i + 1].ResponseHeaders
+              $size = if ($head) { [long]$head["Content-Length"] } else { 0 }
+              # Until all of them have said how long they are, nobody knows.
+              $total = if ($size -gt 0 -and $total -ge 0) { $total + $size } else { -1 }
+            }
             Draw $tick $have $total
           }
           $tick++
         }
-        $from = "$base/SHA256SUMS"
+        if (-not $load.task.IsFaulted) { continue }
+        # Versions before 0.9.0 do not have it.
+        if ($load.name -eq $desk -and -not (Select-String -LiteralPath "$work\SHA256SUMS" -SimpleMatch $desk -Quiet)) { $app = $false; continue }
+        throw $load.task.Exception
       }
     } catch {
       throw "Could not download $from`: $(Get-Reason $_)"
     } finally {
-      $client.Dispose()
-      $other.Dispose()
+      foreach ($client in $clients) { $client.Dispose() }
       if ($fancy) { $Host.UI.Write("`r$esc[K$esc[?25h") }
     }
-    $size = (New-Object IO.FileInfo $file).Length
+    $names = @($name) + @(if ($app) { $desk })
+    $size = 0
+    foreach ($each in $names) { $size += (New-Object IO.FileInfo "$work\$each").Length }
     Step "Downloaded" (($size / 1MB).ToString("0.0", [Globalization.CultureInfo]::InvariantCulture) + " MB for Windows")
-    $line = $sums.Result -split "`n" | Where-Object { ($_.Trim() -split "\s+")[1] -eq $name } | Select-Object -First 1
-    if (-not $line) { throw "$name is missing from SHA256SUMS." }
-    # Not with Get-FileHash, which Windows PowerShell does not find when PowerShell 7 started t3tui.
-    $stream = [IO.File]::OpenRead($file)
-    try { $hash = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($stream)) -replace "-" } finally { $stream.Dispose() }
-    if ($hash -ne ($line -split "\s+")[0]) {
-      throw "The download does not match its checksum. Nothing was installed."
+    foreach ($each in $names) {
+      $line = Get-Content "$work\SHA256SUMS" | Where-Object { ($_.Trim() -split "\s+")[1] -eq $each } | Select-Object -First 1
+      if (-not $line) { throw "$each is missing from SHA256SUMS." }
+      if ((Get-Sum "$work\$each") -ne ($line -split "\s+")[0]) { throw "$each does not match its checksum. Nothing was installed." }
     }
     Step "Checked" "it matches its checksum"
     # Expand-Archive has a bar of its own, which is not to be turned off from here.
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    [IO.Compression.ZipFile]::ExtractToDirectory($file, "$work\out")
+    foreach ($each in $names) { [IO.Compression.ZipFile]::ExtractToDirectory("$work\$each", "$work\out") }
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     $exe = Join-Path $dir "t3tui.exe"
     # Has the folder to itself from here on, among all that install to it at the same time. Everything
@@ -159,28 +237,26 @@
       if ($there -and $there -ge $next) { return }
     }
     $before = if ($fancy -and (Test-Path $exe)) { try { & $exe --version } catch {} }
-    # The folder "window" has what draws the app's own window. Versions before 0.5.0 have none.
-    $names = @("t3tui.exe") + @(Get-ChildItem "$work\out\window" -ErrorAction SilentlyContinue | ForEach-Object { "window\$($_.Name)" })
-    New-Item -ItemType Directory -Force -Path (Join-Path $dir "window") | Out-Null
-    foreach ($name in $names) {
-      $to = Join-Path $dir $name
-      # Windows will not replace a program that is running, but it will rename it.
-      # The new one is there whole before the old one goes, and the old one comes back if it has to.
-      $new = "$to.new-$([Guid]::NewGuid())"
-      $old = "$to.old-$([Guid]::NewGuid())"
-      Copy-Item "$work\out\$name" $new
-      if (Test-Path $to) { Move-Item $to $old }
-      try { Move-Item $new $to } catch {
-        if (Test-Path $old) { Move-Item $old $to }
-        Remove-Item $new -Force -ErrorAction SilentlyContinue
-        throw
-      }
-      Remove-Item "$to.old-*" -Force -ErrorAction SilentlyContinue
+    # T3 Desk first: the version of t3tui says that all of it is done.
+    $why = ""
+    if ($app) { try { $own = Install-Desk "$work\out\t3desk" $place } catch { $why = Get-Reason $_; $app = $false } }
+    # Windows will not replace a program that is running, but it will rename it.
+    # The new one is there whole before the old one goes, and the old one comes back if it has to.
+    $new = "$exe.new-$([Guid]::NewGuid())"
+    $old = "$exe.old-$([Guid]::NewGuid())"
+    Copy-Item "$work\out\t3tui.exe" $new
+    if (Test-Path $exe) { Move-Item $exe $old }
+    try { Move-Item $new $exe } catch {
+      if (Test-Path $old) { Move-Item $old $exe }
+      Remove-Item $new -Force -ErrorAction SilentlyContinue
+      throw
     }
+    Remove-Item "$exe.old-*" -Force -ErrorAction SilentlyContinue
     # As versions before 0.5.0 named them.
     Remove-Item (Join-Path $dir "t3tui.old-*.exe") -Force -ErrorAction SilentlyContinue
   } finally {
-    Remove-Item -Recurse -Force $work
+    # What just ran from there can still be held by a virus scanner. It is only a temporary folder.
+    Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
     if ($lock) {
       $lock.Dispose()
       # Where another one waits, that has it by now, and Windows leaves it.
@@ -190,20 +266,14 @@
 
   $version = & $exe --version
   if ($LASTEXITCODE -ne 0) { throw "Installed to $exe, but it does not run here." }
-  if ($before -and $before -ne $version) {
-    Step "Updated" "$before to $version, in $(Short $dir)"
-  } else {
-    Step "Installed" "$version, in $(Short $dir)" "Installed t3tui $version to $exe"
-  }
-
-  if ($env:T3TUI_NO_APP -ne "1") {
-    # Versions before 0.5.0 do not have it, and say so where nobody needs to hear it.
-    $ErrorActionPreference = "Continue"
-    $said = (& $exe app refresh 2>$null) -join "`n"
-    if ($said) { Step "In Start" "as T3TUI" $said }
-    $ErrorActionPreference = "Stop"
-    $global:LASTEXITCODE = 0
-  }
+  # Versions 0.5.0 to 0.9.1 were in the Start menu themselves, as T3TUI, which opened a terminal.
+  $ErrorActionPreference = "Continue"
+  & $exe app remove 2>$null | Out-Null
+  $ErrorActionPreference = "Stop"
+  $global:LASTEXITCODE = 0
+  if ($before -and $before -ne $version) { Step "Updated" "$before to $version" } else { Step "Installed" "$version" }
+  Step "t3tui" "in $(Short $dir)" "Installed t3tui $version to $exe"
+  if ($app) { Step "T3 Desk" "in the Start menu" "Installed T3 Desk $own to $place" } elseif ($why) { Skip "No T3 Desk" $why }
 
   if ($auto) { return }
   if ($env:T3TUI_NO_MODIFY_PATH -ne "1") {
@@ -223,7 +293,7 @@
 
   if ($fancy) {
     Write-Host ""
-    Write-Host $(if ($before) { "  A t3tui that is open goes on as it was until you start it again." } else { "  Run ${bold}t3tui$off to start." })
+    Write-Host $(if ($before) { "  What is open goes on as it was until you start it again." } elseif ($app) { "  Open ${bold}T3 Desk$off from the Start menu, or run ${bold}t3tui$off in a terminal." } else { "  Run ${bold}t3tui$off to start." })
     Write-Host ""
   }
 }

@@ -79,10 +79,6 @@ pub fn App.key(mut a: App, key: keys.Key) -> bool {
         if key.name is .Escape { a.carried = Carried {} }
         return true
     }
-    if a.warns() && (a.no_mouse is .Terminal) && a.has_window && key.is("alt+m") {
-        a.open_window()
-        return true
-    }
     if a.menu.on { return a.menu_key(key) }
     if a.renaming.on && !a.client.connect.on && !a.client.picker.on && !a.client.browser.on { return a.rename_key(key) }
     if (key.name is .Escape) && a.warns() && !a.client.picker.on && !a.client.browser.on {

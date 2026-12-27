@@ -1,6 +1,8 @@
 ---
 // One page with two sides, t3tui and T3 Desk. Each has an address, and both hold all of it, so that a
 // click on a tab only shows the other. Light or dark is up to the browser.
+import sans from "geist/fonts/geist-sans/Geist-Variable.woff2?url"
+import mono from "geist/fonts/geist-mono/GeistMono-Variable.woff2?url"
 import icon from "../../../docs/icon.svg?url"
 import { HOST } from "../../scripts/branch.mjs"
 import tuiAv1 from "../video/demo.av1.mp4?url"
@@ -13,8 +15,8 @@ import lightAv1 from "../video/desk.light.av1.mp4?url"
 import lightH264 from "../video/desk.light.h264.mp4?url"
 import lightPoster from "../video/desk.light.webp?url"
 
-export const getStaticPaths = () => [{ params: { side: undefined } }, { params: { side: "gui" } }]
-const side = Astro.params.side ?? "tui"
+export const getStaticPaths = () => [{ params: { side: undefined } }, { params: { side: "tui" } }]
+const side = Astro.params.side ?? "gui"
 
 // A branch's own address, so that what it says to run can be tried before it is out.
 const host = process.env["SITE_HOST"] ?? HOST
@@ -26,13 +28,13 @@ const command = (name: string) => [
 const terminal = { av1: tuiAv1, h264: tuiH264, poster: tuiPoster }
 const sides = [
   {
-    id: "tui", href: "/", name: "TUI", commands: command("install"), dark: terminal, light: terminal, width: 2576, height: 1360,
-    label: "t3tui at work: a new thread finds out why checkout is slow and fixes it, while another asks to run a command",
-  },
-  {
-    id: "gui", href: "/gui", name: "GUI", commands: command("install-desk"), width: 2064, height: 1088,
+    id: "gui", href: "/", name: "GUI", commands: command("install-desk"), width: 2064, height: 1088,
     dark: { av1: darkAv1, h264: darkH264, poster: darkPoster }, light: { av1: lightAv1, h264: lightH264, poster: lightPoster },
     label: "T3 Desk at work: a new thread finds out why checkout is slow and fixes it, while another asks to run a command",
+  },
+  {
+    id: "tui", href: "/tui", name: "TUI", commands: command("install"), dark: terminal, light: terminal, width: 2576, height: 1360,
+    label: "t3tui at work: a new thread finds out why checkout is slow and fixes it, while another asks to run a command",
   },
 ]
 const says = "Native TUI and GUI clients for your T3 Code server"
@@ -49,6 +51,7 @@ const systems = [{ id: "windows", name: "Windows" }, { id: "unix", name: "Mac / 
     <meta name="description" content={says} />
     {host !== HOST && <meta name="robots" content="noindex" />}
     <link rel="icon" type="image/svg+xml" href={icon} />
+    {[sans, mono].map((font) => <link rel="preload" as="font" type="font/woff2" href={font} crossorigin />)}
     <link rel="preload" as="image" href={shown.dark.poster} media="(prefers-color-scheme: dark)" />
     <link rel="preload" as="image" href={shown.light.poster} media="(prefers-color-scheme: light)" />
   </head>
@@ -113,7 +116,7 @@ const systems = [{ id: "windows", name: "Windows" }, { id: "unix", name: "Mac / 
       const root = document.documentElement
       const video = (side: string) => document.getElementById(side) as HTMLVideoElement
       const other = (side: string) => (side === "tui" ? "gui" : "tui")
-      const side = () => root.dataset["side"] ?? "tui"
+      const side = () => root.dataset["side"] ?? "gui"
 
       for (const command of document.querySelectorAll(".command")) {
         const text = command.querySelector("code")?.textContent ?? ""
@@ -152,15 +155,18 @@ const systems = [{ id: "windows", name: "Windows" }, { id: "unix", name: "Mac / 
         if (Math.min(apart, next.duration - apart) > 0.2) join(next, from)
       }
       for (const tab of document.querySelectorAll<HTMLAnchorElement>("[data-to]")) {
-        tab.addEventListener("click", (event) => {
+        const go = (event: MouseEvent) => {
           // With these it opens somewhere else.
-          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
           event.preventDefault()
           if (tab.dataset["to"] !== side()) history.pushState(null, "", tab.href)
-          turn(tab.dataset["to"] ?? "tui")
-        })
+          turn(tab.dataset["to"] ?? "gui")
+        }
+        // As soon as it is pressed. The click is for the keyboard, and does nothing after a press.
+        tab.addEventListener("mousedown", go)
+        tab.addEventListener("click", go)
       }
-      addEventListener("popstate", () => turn(location.pathname.startsWith("/gui") ? "gui" : "tui"))
+      addEventListener("popstate", () => turn(location.pathname.startsWith("/tui") ? "tui" : "gui"))
 
       // Safari plays a video only from a server that sends parts of a file, and Cloudflare's static
       // files come whole. So the page gets the file itself, and plays it from memory.
@@ -194,12 +200,20 @@ const systems = [{ id: "windows", name: "Windows" }, { id: "unix", name: "Mac / 
     font-display: swap;
     src: url("geist/fonts/geist-mono/GeistMono-Variable.woff2") format("woff2");
   }
+  @font-face {
+    font-family: "Geist";
+    font-weight: 100 900;
+    font-display: swap;
+    src: url("geist/fonts/geist-sans/Geist-Variable.woff2") format("woff2");
+  }
   * {
     box-sizing: border-box;
     margin: 0;
   }
   html {
     color-scheme: light dark;
+    --mono: "Geist Mono", ui-monospace, monospace;
+    --font: var(--mono);
     --back: #000;
     --text: #e6e7eb;
     --dim: #92959f;
@@ -209,6 +223,7 @@ const systems = [{ id: "windows", name: "Windows" }, { id: "unix", name: "Mac / 
     background: var(--back);
   }
   html[data-side="gui"] {
+    --font: "Geist", ui-sans-serif, system-ui, sans-serif;
     --back: #0a0e19;
     --line: #262c3d;
     --field: #0f1422;
@@ -239,7 +254,7 @@ const systems = [{ id: "windows", name: "Windows" }, { id: "unix", name: "Mac / 
     /* The videos are drawn larger than this, so they are sharpest here. */
     --wide: 1288px;
     color: var(--text);
-    font: 15px/1.5 "Geist Mono", ui-monospace, monospace;
+    font: 15px/1.5 var(--font);
     width: min(100% - 48px, var(--wide));
     margin: 0 auto;
     padding-bottom: 48px;
@@ -298,19 +313,31 @@ const systems = [{ id: "windows", name: "Windows" }, { id: "unix", name: "Mac / 
   .title {
     display: flex;
     align-items: baseline;
+    --size: min(20px, 5.2vw);
     gap: min(18px, 4.6vw);
-    font-size: min(20px, 5.2vw);
+    font-size: var(--size);
+  }
+  /* As wide in either font, so that the links stay where they are when one is pressed. */
+  .title a {
+    width: 1.8em;
   }
   .title [aria-current] {
     text-decoration: underline 2px;
     text-underline-offset: 6px;
   }
   h1 {
+    width: calc(10.1 * var(--size));
     margin-right: min(14px, 2vw);
+    white-space: nowrap;
     font-size: 2em;
     font-weight: 600;
     letter-spacing: -0.04em;
     line-height: 1.2;
+  }
+  html[data-side="gui"] h1 {
+    font-size: 2.2em;
+    letter-spacing: -0.02em;
+    line-height: calc(2.4 / 2.2);
   }
   header p {
     margin-top: 8px;
@@ -345,6 +372,7 @@ const systems = [{ id: "windows", name: "Windows" }, { id: "unix", name: "Mac / 
   code {
     padding: 18px 20px;
     font: inherit;
+    font-family: var(--mono);
     overflow-wrap: anywhere;
     /* One click takes all of it. Some blockers stop the button, as scams copy commands too. */
     -webkit-user-select: all;

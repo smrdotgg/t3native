@@ -297,7 +297,7 @@ All of its places and sizes are worked out before a frame is drawn, in the files
 
 **The website** is in [website](website). A push to `main` puts it on [t3native.smr.gg](https://t3native.smr.gg), and a push to any other branch on `<alias>-t3native.smr.gg`, until the branch is deleted. The alias is the branch's name in lower case, with a hyphen for everything that is not a letter or a digit: `feature/New_Thing` is on `feature-new-thing-t3native.smr.gg`. [branch.mjs](website/scripts/branch.mjs) works it out.
 
-It has a side for t3tui and one for T3 Desk, at `/gui`, and their videos show the same work at the same time. Light or dark is up to the browser. `node website/video/desk.mjs <t3desk> <dark or light>` records T3 Desk: the app itself, on a screen that is not there.
+It has a side for T3 Desk and one for t3tui, at `/tui`, and their videos show the same work at the same time. Light or dark is up to the browser. `node website/video/desk.mjs <t3desk> <dark or light>` records T3 Desk: the app itself, on a screen that is not there.
 
 ```sh
 cd website && npm ci && npm run dev

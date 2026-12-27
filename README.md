@@ -1,17 +1,19 @@
-# t3tui
+# t3native
 
-A terminal client for [T3 Code](https://github.com/pingdotgg/t3code). It runs on your machine and talks to a T3 Code server anywhere: the same laptop, a dev box over SSH, or an address on your tailnet.
+Native clients for [T3 Code](https://github.com/pingdotgg/t3code): **t3tui** in the terminal, and [**T3 Desk**](#t3-desk) in a window. They run on your machine and talk to a T3 Code server anywhere: the same laptop, a dev box over SSH, or an address on your tailnet.
+
+**This is alpha, under heavy development.** Things break, and they change from one day to the next. The agents run on the server, so a client that crashes does not stop them. [Tell us](https://github.com/smrdotgg/t3tui/issues) what broke.
+
+**It is fast.** t3tui draws its first frame 3.5 ms after you press enter, and has your threads on the screen after 16.4 ms. From a key to the screen takes 0.3 ms, and it uses 8.8 MB of memory. That is version 0.9.0 on Linux, on a 2.9 GHz Xeon with the server on the same machine, and [scripts/speed.py](scripts/speed.py) measures it on yours.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/aside-light.svg">
   <img alt="A thread in t3tui, with the threads at the left, and its branch, tasks, agents, side chats and terminals at the right" src="docs/aside.svg">
 </picture>
 
-Here too is [T3 Desk](#t3-desk), the same client as a desktop app.
-
 ## Install
 
-macOS 14 or newer, and Linux:
+This is t3tui. T3 Desk has [an installer of its own](#t3-desk). macOS 14 or newer, and Linux:
 
 ```sh
 curl -fsSL https://github.com/smrdotgg/t3tui/releases/latest/download/install.sh | sh && ~/.local/bin/t3tui
@@ -290,5 +292,13 @@ T3DESK_FONTS=desktop/fonts dist/t3desk '<link>'    # in another one
 ```
 
 All of its places and sizes are worked out before a frame is drawn, in the files that begin with `gui`, and the `_view` files only draw them. So its tests can press, drag and type in the whole app without a window.
+
+`python3 scripts/speed.py dist/t3tui` times a t3tui on Linux: how long it takes to start, and to show a key. The website's numbers are in [website/src/speed.json](website/src/speed.json), which it writes when given that as a second argument. Measure a release and not a `--dev` build.
+
+**The website** is in [website](website). A push to `main` puts it on [t3native.smr.gg](https://t3native.smr.gg), and a push to any other branch on `<alias>-t3native.smr.gg`, until the branch is deleted. The alias is the branch's name in lower case, with a hyphen for everything that is not a letter or a digit: `feature/New_Thing` is on `feature-new-thing-t3native.smr.gg`. [branch.mjs](website/scripts/branch.mjs) works it out. There are five designs to choose from. A branch shows them all, and the site itself only the one that [designs.mjs](website/designs.mjs) names.
+
+```sh
+cd website && npm ci && npm run dev
+```
 
 Pushing a tag such as `v0.1.0` builds every platform, installs and runs each one on its own system, and then publishes the release. Blood makes LLVM's own language for all of them on Linux, and each system makes its program of that with Clang.

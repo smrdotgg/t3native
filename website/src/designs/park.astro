@@ -1,0 +1,606 @@
+---
+// The map and guide that a national park hands out at its gate. The park is the way from your machine
+// to your agents.
+import "@fontsource-variable/archivo/wdth.css"
+import aside from "../../../docs/aside.svg?url"
+import desk from "../../../docs/desk-light.png?url"
+import Base from "../Base.astro"
+import { BLOOD, FRAME, INSTALL, KEY, MEASURED, MEASURED_BY, MEMORY, ms, READY, REPO, T3CODE, TWITTER, VERSION } from "../facts"
+import { contour, land } from "../terrain"
+
+const WIDTH = 1440
+const HEIGHT = 780
+const height = land([
+  { x: 285, y: 400, height: 2.5, wide: 250, tall: 200, turn: 0.3 },
+  { x: 215, y: 300, height: 3.6, wide: 90, tall: 70, turn: 0.6 },
+  { x: 330, y: 560, height: 1.3, wide: 130, tall: 90 },
+  { x: 1248, y: 366, height: 2.6, wide: 326, tall: 330 },
+  { x: 1130, y: 250, height: 3.2, wide: 110, tall: 90, turn: -0.5 },
+  { x: 1330, y: 500, height: 3, wide: 130, tall: 100, turn: 0.4 },
+  { x: 1420, y: 180, height: 2.4, wide: 120, tall: 120 },
+  { x: 730, y: 640, height: 1.75, wide: 62, tall: 34, turn: 0.2 },
+])
+const levels = [0, 0.35, 0.8, 1.3, 1.8, 2.3, 2.8, 3.3, 3.8, 4.3]
+const fills = ["#e9e2c4", "#d3dcae", "#bdd196", "#a9c583", "#b5c37d", "#c9c485", "#d8c493", "#e4d0ab", "#efe3cd", "#ffffff"]
+const lines = levels.map((level, at) => ({ path: contour(height, level, WIDTH, HEIGHT), fill: fills[at]! }))
+const shallow = [-0.75, -0.4].map((level) => contour(height, level, WIDTH, HEIGHT))
+
+/** The signs of a park: white on black, 40 to a side. */
+const SIGNS = {
+  tui: `<path d="M9 12l8 8-8 8" fill="none" stroke="#fff" stroke-width="4.5"/><path d="M20 27h12v4H20z"/>`,
+  gui: `<path d="M7 9h26v22H7z"/><path d="M10 15h6v13h-6zM18.500 15H30v7H18.500zM18.500 24.500H30V28H18.500z" fill="#000"/>`,
+  tunnel: `<path d="M6 32V20a14 14 0 0 1 28 0v12h-6V21a8 8 0 0 0-16 0v11z"/><path d="M18.500 20h3v4h-3zM18 27h4v5h-4z"/>`,
+  ferry: `<path d="M6 23h28l-4 8H11z"/><path d="M12 15h15v6H12zM17 9h4v5h-4z"/>`,
+  camp: `<path d="M20 7l15 25H5z"/><path d="M20 18l7 14H13z" fill="#000"/>`,
+  station: `<path d="M20 6l16 11v3H4v-3z"/><path d="M8 22h24v11H8z"/><path d="M17 25h6v8h-6z" fill="#000"/>`,
+  works: `<circle cx="17" cy="9" r="3.500"/><path d="M14 14l6 1 5 6-2 2-4-3-1 5 4 8h-4l-4-7-2 7H8l3-11z"/><path d="M24 33c1-5 4-7 6-7s4 3 5 7z"/>`,
+}
+const legend = [
+  { sign: "tui", text: "Terminal" },
+  { sign: "gui", text: "Window" },
+  { sign: "tunnel", text: "SSH tunnel" },
+  { sign: "ferry", text: "Pairing link" },
+  { sign: "station", text: "T3 Code server" },
+  { sign: "camp", text: "Agents at work" },
+] as const
+const trails = [
+  { name: "Enter to first frame", time: FRAME },
+  { name: "Enter to your threads", time: READY },
+  { name: "Key to screen", time: KEY },
+]
+const species = [
+  {
+    name: "t3tui", latin: "Fenestra nulla", picture: aside, install: INSTALL.tui, sign: "tui" as const,
+    marks: [
+      { x: 3, y: 32, text: "Every thread, and what it waits for" },
+      { x: 36, y: 63, text: "Reads diffs, runs terminals, answers approvals" },
+      { x: 90, y: 24, text: "Branch, tasks and agents beside the thread" },
+    ],
+    text: "Lives in any terminal, and is at home over SSH. Eats characters. Takes the mouse if you offer it.",
+  },
+  {
+    name: "T3 Desk", latin: "Fenestra nativa", picture: desk, install: INSTALL.gui, sign: "gui" as const,
+    marks: [
+      { x: 12, y: 74, text: "What is working now" },
+      { x: 40, y: 50, text: "Looks much like T3 Code's own app, with no browser in it" },
+      { x: 80, y: 36, text: "Changes, drawn on the graphics card" },
+    ],
+    text: "Lives in a window of its own. Shares its servers with t3tui, so what you pair in one is in both.",
+  },
+]
+---
+
+<Base design="park" color="#000000">
+  <header>
+    <h1>t3native</h1>
+    <p>Native clients<br />Terminal and desktop</p>
+    <p>T3 Code<br />Alpha {VERSION}</p>
+  </header>
+
+  <main>
+    <figure class="map">
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMid slice" role="img" aria-label="A map. Your machine is an island with t3tui and T3 Desk on it. An SSH tunnel and a pairing link lead over the water to the server, where T3 Code and your agents are.">
+        <defs>
+          {Object.entries(SIGNS).map(([id, drawing]) => (
+            <g id={`sign-${id}`}>
+              <rect width="40" height="40" rx="5" />
+              <g fill="#fff" set:html={drawing} />
+            </g>
+          ))}
+        </defs>
+        <rect width={WIDTH} height={HEIGHT} fill="#8fc3d6" />
+        <path d={shallow[0]} fill="#a3cfde" />
+        <path d={shallow[1]} fill="#b9dce6" />
+        {lines.map(({ path, fill }, at) => <path d={path} fill={fill} stroke={at === 0 ? "#3c7f98" : "#8a7a4a"} stroke-width={at === 0 ? 1.6 : 0.7} />)}
+
+        <g class="tunnel"><path d="M392 372C560 330 860 420 1052 372" /><path d="M392 372C560 330 860 420 1052 372" /></g>
+        <path class="ferry" d="M372 536C560 720 860 690 1080 520" />
+        <path class="trail" d="M196 330C240 350 262 420 300 452M196 330C270 320 330 350 392 372M300 452C330 420 360 390 392 372M300 452C330 480 350 510 372 536M1052 372C1100 380 1130 392 1160 398M1080 520C1100 470 1120 430 1160 398M1160 398C1220 420 1260 390 1310 330" />
+
+        <text class="water" x="700" y="250" text-anchor="middle">The Network</text>
+        <text class="water small" x="742" y="742" text-anchor="middle">Isle of Nothing to Install First</text>
+        <text class="land" x="120" y="216">Your Machine</text>
+        <text class="land" x="1376" y="150" text-anchor="end">Your Server</text>
+        <text class="peak" x="224" y="286" text-anchor="middle">Mt. Palette, ctrl+k</text>
+
+        {([
+          ["tui", 176, 310, "t3tui", 126, 344, "end"],
+          ["gui", 280, 432, "T3 Desk", 330, 474, "start"],
+          ["tunnel", 372, 352, "SSH Tunnel", 440, 330, "start"],
+          ["tunnel", 1032, 352, "", 0, 0, "start"],
+          ["ferry", 352, 516, "Pairing Link Ferry", 452, 616, "start"],
+          ["station", 1140, 378, "T3 Code", 1160, 446, "middle"],
+          ["camp", 1290, 310, "Agents at Work", 1310, 378, "middle"],
+          ["works", 1190, 560, "Trail being built", 1240, 588, "start"],
+        ] as const).map(([sign, x, y, text, tx, ty, anchor]) => (
+          <>
+            <use href={`#sign-${sign}`} x={x} y={y} />
+            {text && <text class="place" x={sign === "tui" ? 168 : tx} y={sign === "tui" ? 338 : ty} text-anchor={anchor}>{text}</text>}
+          </>
+        ))}
+        <g transform="translate(1040 690)" class="scale"><path d="M0 0v8h120V0M60 8V3" /><text x="0" y="28">0</text><text x="120" y="28" text-anchor="middle">0.3 ms</text><text x="140" y="11">A key press</text></g>
+        <g transform="translate(700 90)" class="north"><path d="M0 40L12 0l12 40-12-9z" /><text x="12" y="62" text-anchor="middle">Home</text></g>
+      </svg>
+      <figcaption>
+        {legend.map(({ sign, text }) => (
+          <span><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="5" /><g fill="#fff" set:html={SIGNS[sign]} /></svg>{text}</span>
+        ))}
+      </figcaption>
+    </figure>
+
+    <section class="welcome">
+      <h2>Welcome to the native side of <a href={T3CODE}>T3 Code</a></h2>
+      <p>Your agents live on the server: this laptop, a dev box, or a machine on your tailnet. t3native has two clients that take you there. One is for the terminal, and one is a desktop app. Neither has a browser in it.</p>
+      <p>If you can <code>ssh</code> to the server, <code>t3tui ssh you@server</code> finds T3 Code there, pairs, and keeps a tunnel open. If not, take the ferry: run <code>t3 pair</code> on the server and open the link. When you leave, the agents keep working.</p>
+    </section>
+
+    <section class="times">
+      <h2>Trail times</h2>
+      <table>
+        <tbody>
+          {trails.map(({ name, time }) => <tr><th scope="row">{name}</th><td>{ms(time)} ms</td></tr>)}
+        </tbody>
+      </table>
+      <p>An easy walk. {MEASURED} <a href={MEASURED_BY}>Walk it yourself.</a></p>
+    </section>
+
+    <section class="species">
+      <h2>Two native species</h2>
+      {species.map((one) => (
+        <article>
+          <figure>
+            <img src={one.picture} alt={`${one.name}, with a list of threads, a conversation and a panel`} loading="lazy" />
+            {one.marks.map((mark, at) => <b style={`left:${mark.x}%;top:${mark.y}%`} aria-hidden="true">{at + 1}</b>)}
+          </figure>
+          <div>
+            <h3>{one.name}</h3>
+            <p><i>{one.latin}</i></p>
+            <p>{one.text}</p>
+            <ol>{one.marks.map((mark) => <li>{mark.text}</li>)}</ol>
+          </div>
+          <div class="permit">
+            <div class="head">
+              <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="5" /><g fill="#fff" set:html={SIGNS[one.sign]} /></svg>
+              <b>Permit for {one.name}</b>
+              <button type="button" data-os-pick="unix">Mac / Linux</button>
+              <button type="button" data-os-pick="windows">Windows</button>
+            </div>
+            {(["unix", "windows"] as const).map((system) => (
+              <div class="command" data-for={system}>
+                <code>{one.install[system]}</code>
+                <button type="button" data-copy={one.install[system]}>Copy</button>
+              </div>
+            ))}
+          </div>
+        </article>
+      ))}
+    </section>
+
+    <section class="sign">
+      <div>
+        <svg viewBox="0 0 40 40" aria-hidden="true"><g fill="#fff" set:html={SIGNS.works} /></svg>
+        <h2>Alpha area</h2>
+        <p>This park is under heavy development. Trails move overnight, and some end at a cliff. t3tui updates itself. For T3 Desk, run its permit again.</p>
+        <p><a href={`${REPO}/issues`}>Report a fallen tree</a></p>
+      </div>
+    </section>
+
+    <section class="rules">
+      <div><h3>Fees</h3><p>None. MIT license.</p></div>
+      <div><h3>Leave no trace</h3><p>t3tui is {MEMORY} MB in memory. <code>t3tui uninstall</code> removes all of it but your servers and settings.</p></div>
+      <div><h3>Seasons</h3><p>Open all year on macOS 14 or newer, Linux and Windows.</p></div>
+      <div><h3>Geology</h3><p>Written in <a href={BLOOD}>Blood</a>, a language that compiles to a native program.</p></div>
+    </section>
+  </main>
+
+  <footer>
+    <b>t3native</b>
+    <p>An independent project, not made by the T3 Code team.</p>
+    <p><a href={REPO}>GitHub</a> <a href={TWITTER}>Twitter</a></p>
+  </footer>
+</Base>
+
+<style is:global>
+  :root {
+    --edge: clamp(16px, 3.4vw, 48px);
+    --brown: #5a3518;
+  }
+  body {
+    background: #fff;
+    color: #000;
+    font: 400 17px/1.5 "Archivo Variable", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  }
+  h1,
+  h2,
+  h3,
+  p,
+  figure,
+  ol {
+    margin: 0;
+  }
+  a {
+    color: inherit;
+    text-underline-offset: 3px;
+  }
+  :focus-visible {
+    outline: 3px solid #d2451e;
+    outline-offset: 2px;
+  }
+  header,
+  footer {
+    background: #000;
+    color: #fff;
+  }
+  header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: clamp(20px, 5vw, 80px);
+    padding: 14px var(--edge) 22px;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+  header h1 {
+    font-size: clamp(50px, 8.6vw, 124px);
+    font-weight: 750;
+    letter-spacing: -0.045em;
+    line-height: 0.95;
+  }
+  header p {
+    padding-top: 10px;
+  }
+  .map {
+    position: relative;
+    border-bottom: 10px solid #000;
+  }
+  .map > svg {
+    display: block;
+    width: 100%;
+    height: min(74vh, 780px);
+    min-height: 480px;
+  }
+  .map text {
+    font-weight: 700;
+    font-size: 19px;
+  }
+  .map .place {
+    paint-order: stroke;
+    stroke: #fffc;
+    stroke-width: 5px;
+    stroke-linejoin: round;
+  }
+  .map .land {
+    font-size: 34px;
+    letter-spacing: -0.02em;
+  }
+  .map .water {
+    font-size: 30px;
+    font-style: italic;
+    font-weight: 500;
+    fill: #1f6680;
+    letter-spacing: 0.06em;
+  }
+  .map .water.small {
+    font-size: 17px;
+    letter-spacing: 0;
+  }
+  .map .peak {
+    font-size: 14px;
+    font-weight: 600;
+    fill: #5d4c1c;
+  }
+  .tunnel path {
+    fill: none;
+    stroke: #000;
+    stroke-width: 13;
+    stroke-dasharray: 22 5;
+  }
+  .tunnel path + path {
+    stroke: #fff;
+    stroke-width: 7;
+    stroke-dasharray: none;
+  }
+  .ferry {
+    fill: none;
+    stroke: #1f6680;
+    stroke-width: 4;
+    stroke-dasharray: 1 11;
+    stroke-linecap: round;
+  }
+  .trail {
+    fill: none;
+    stroke: #b8321a;
+    stroke-width: 4;
+    stroke-dasharray: 11 6;
+  }
+  .scale path {
+    fill: none;
+    stroke: #000;
+    stroke-width: 2;
+  }
+  .map .scale text,
+  .map .north text {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 26px;
+    padding: 14px var(--edge);
+    font-weight: 600;
+    font-size: 15px;
+  }
+  figcaption span {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  figcaption svg {
+    width: 28px;
+  }
+  .welcome,
+  .times,
+  .species {
+    padding: clamp(36px, 5vw, 76px) var(--edge) 0;
+  }
+  .welcome {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px clamp(24px, 4vw, 60px);
+  }
+  h2 {
+    font-size: clamp(30px, 3.4vw, 50px);
+    font-weight: 750;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+    text-wrap: balance;
+  }
+  code {
+    font: 0.9em/1.5 ui-monospace, Menlo, Consolas, monospace;
+    overflow-wrap: anywhere;
+  }
+  .times {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 16px clamp(24px, 4vw, 60px);
+  }
+  .times table {
+    width: 100%;
+    border-collapse: collapse;
+    border-top: 10px solid #000;
+  }
+  .times th {
+    font-weight: 600;
+    text-align: left;
+  }
+  .times td {
+    text-align: right;
+    font-size: clamp(34px, 6vw, 84px);
+    font-weight: 750;
+    letter-spacing: -0.04em;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .times tr {
+    border-bottom: 1.5px solid #000;
+  }
+  .times p {
+    grid-column: 2;
+    max-width: 66ch;
+    font-size: 15px;
+  }
+  .species h2 {
+    border-top: 10px solid #000;
+    padding-top: 14px;
+  }
+  .species article {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 24px clamp(24px, 4vw, 60px);
+    margin-top: 28px;
+    padding-bottom: 44px;
+  }
+  .species figure {
+    position: relative;
+    align-self: start;
+  }
+  .species img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .species figure b {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    margin: -17px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    background: #b8321a;
+    color: #fff;
+    font-size: 16px;
+  }
+  h3 {
+    font-size: clamp(30px, 3.4vw, 50px);
+    font-weight: 750;
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+  .species article p {
+    margin-top: 10px;
+  }
+  ol {
+    list-style: none;
+    counter-reset: n;
+    margin-top: 18px;
+    padding: 0;
+  }
+  ol li {
+    counter-increment: n;
+    position: relative;
+    padding: 9px 0 9px 38px;
+    border-top: 1.5px solid #000;
+  }
+  ol li::before {
+    content: counter(n);
+    position: absolute;
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: 25px;
+    height: 25px;
+    border-radius: 50%;
+    background: #b8321a;
+    color: #fff;
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .permit {
+    grid-column: 1 / -1;
+    background: #ffe04a;
+  }
+  .permit .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 12px 16px;
+    border-bottom: 2px dashed #000;
+  }
+  .permit .head svg {
+    width: 34px;
+  }
+  .permit .head b {
+    margin-right: auto;
+    font-size: 20px;
+  }
+  .permit button {
+    min-height: 40px;
+    padding: 0 14px;
+    border: 2px solid #000;
+    background: none;
+    color: #000;
+    font: inherit;
+    font-weight: 600;
+    font-size: 15px;
+    cursor: pointer;
+  }
+  .permit button[aria-pressed="true"],
+  .permit button:hover {
+    background: #000;
+    color: #fff;
+  }
+  .command {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 16px;
+  }
+  .command code {
+    font-size: 16px;
+    user-select: all;
+  }
+  .command button {
+    flex: none;
+    width: 108px;
+  }
+  .sign {
+    margin-top: 24px;
+    padding: clamp(28px, 6vw, 90px) var(--edge);
+    background: #a9c583;
+  }
+  .sign div {
+    position: relative;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: clamp(24px, 4vw, 52px) clamp(24px, 4vw, 52px) clamp(24px, 4vw, 52px) clamp(110px, 17vw, 230px);
+    border-radius: 22px;
+    border: 4px solid #fff;
+    outline: 12px solid var(--brown);
+    background: var(--brown);
+    color: #fff;
+    font-size: 20px;
+  }
+  .sign svg {
+    position: absolute;
+    left: clamp(16px, 3vw, 44px);
+    top: clamp(24px, 4vw, 48px);
+    width: clamp(76px, 11vw, 150px);
+  }
+  .sign h2 {
+    font-size: clamp(38px, 6vw, 84px);
+  }
+  .sign p {
+    margin-top: 14px;
+  }
+  .rules {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 28px clamp(20px, 3vw, 44px);
+    padding: clamp(36px, 5vw, 70px) var(--edge);
+  }
+  .rules h3 {
+    font-size: 24px;
+    margin-bottom: 8px;
+  }
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 10px 40px;
+    padding: 22px var(--edge) calc(26px + var(--bar));
+  }
+  footer b {
+    font-size: 34px;
+    letter-spacing: -0.04em;
+  }
+  footer p:last-child {
+    margin-left: auto;
+  }
+  footer a {
+    margin-left: 18px;
+  }
+  @media (max-width: 860px) {
+    header {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0 20px;
+      font-size: 15px;
+    }
+    header h1 {
+      grid-column: 1 / -1;
+      font-size: 21vw;
+    }
+    .map {
+      overflow-x: auto;
+    }
+    .map > svg {
+      width: 1000px;
+      height: 542px;
+    }
+    figcaption {
+      position: sticky;
+      left: 0;
+    }
+    .welcome,
+    .times,
+    .species article,
+    .rules {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .times p {
+      grid-column: 1;
+    }
+    .command {
+      flex-wrap: wrap;
+    }
+    .sign div {
+      padding: 120px 24px 28px;
+    }
+    footer p:last-child {
+      margin-left: -18px;
+    }
+  }
+</style>

@@ -1,5 +1,5 @@
 {
-  "name": "t3tui-website",
+  "name": "t3native-website",
   "type": "module",
   "private": true,
   "scripts": {
@@ -9,6 +9,13 @@
     "secrets": "node scripts/secrets.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "^6.0.1",
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource/anton": "^6.0.1",
+    "@fontsource/bangers": "^6.0.1",
+    "@fontsource/barlow-condensed": "^6.0.1",
+    "@fontsource/comic-neue": "^6.0.0",
+    "@fontsource/creepster": "^6.0.0",
     "astro": "^7.5.3",
     "geist": "^1.10.0"
   },

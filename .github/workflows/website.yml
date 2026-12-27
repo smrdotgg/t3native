@@ -58,8 +58,10 @@ jobs:
             if [ "$try" = 40 ]; then echo "$SITE does not have this commit."; exit 1; fi
             sleep 6
           done
-          for script in install.sh install-desk.sh; do curl -fsSL "$SITE/$script" | head -1 | grep -qx '#!/bin/sh'; done
-          for script in install.ps1 install-desk.ps1; do curl -fsSL "$SITE/$script" | grep -q '^\$ErrorActionPreference\|^param\|^#'; done
+          # Not all of Cloudflare has it at once, so that one answer is no promise of the next.
+          get() { curl -fsSL -m 30 --retry 20 --retry-all-errors --retry-delay 6 "$SITE/$1"; }
+          for script in install.sh install-desk.sh; do get "$script" | head -1 | grep -qx '#!/bin/sh'; done
+          for script in install.ps1 install-desk.ps1; do get "$script" | head -1 | grep -q '^# Installs'; done
           echo "$SITE" >> "$GITHUB_STEP_SUMMARY"
 
   # On `delete` this is main's own copy of the workflow.
